@@ -103,6 +103,9 @@ h1 span { color: var(--text-bright); }
   /* 盤面プレビューをメインとして目立たせる：横幅いっぱいに使い、盤面自体も大きめに表示する */
   max-width: none;
 }
+/* 右寄せ(float)の「お試しプレイ」ボタンが見出しの下にはみ出すと、盤面がそれを避けて
+   細くなってしまうので、見出しの中に収める */
+.panel-board h2 { display: flow-root; }
 
 .panel {
   background: linear-gradient(180deg, var(--ink-800), var(--ink-900));
@@ -169,7 +172,7 @@ input[type="number"] { width: 72px; }
   min-width: 0; /* flexの「中身より縮まない」トラップを防ぐ保険 */
 }
 @media (max-width: 720px) {
-  .board-row { flex-direction: column; }
+  .board-row { flex-direction: column; align-items: stretch; } /* 盤面が画面の幅いっぱいを使えるように */
 }
 /* スマホの縦画面のときは、ツールバーは盤面の上ではなく下に来るようにする */
 @media (max-width: 720px) and (orientation: portrait) {
@@ -309,47 +312,34 @@ input[type="number"] { width: 72px; }
   .toolbar-subpanel { flex-basis: 100%; order: 10; }
 }
 
-/* ---- 盤面プレビューの右端・下端にある、1マスずつサイズを変えるボタン ---- */
+/* ---- 盤面の右辺・下辺の真上に乗る、1マスずつサイズを変えるボタン ---- */
 .board-area {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
   min-width: 0;
   flex: 1 1 auto;
 }
-.board-h-group {
-  display: flex;
-  align-items: center; /* 縦のステッパー(＋－)が盤面の高さの真ん中らへんに来るように */
-  gap: 4px;
-  min-width: 0; /* flexの「中身より縮まない」トラップを防ぐ保険 */
+/* 盤面とぴったり同じ大きさの枠。＋－ボタンはこの枠を基準に置くので、
+   盤面が大きくなっても小さくなっても、必ず辺の真ん中に乗る。
+   盤面の内側にかかるのは8pxだけにして、端のマスの中身を隠さないようにする。 */
+#grid-frame {
+  position: relative;
+  width: max-content;
 }
 .size-stepper {
+  position: absolute;
+  z-index: 8; /* マスや辺の当たり判定(z-index: 4)より手前 */
   display: flex;
-  gap: 4px;
-  flex-shrink: 0;
+  border-radius: 9px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
 }
-.size-stepper-v { flex-direction: column; }
-/* 下段：横のステッパー(－＋)を「盤面(#grid-wrap)の幅の真ん中」に合わせる。
-   縦ステッパーの分の幅(スペーサー)を右側に足しておくことで、
-   盤面全体ではなく盤面そのものの中央にそろう。 */
-.board-bottom-row {
-  display: flex;
-}
-.board-bottom-grid-slot {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  justify-content: center;
-}
-.size-stepper-spacer {
-  width: 30px; /* size-stepper-v の幅(26px) + board-h-groupのgap(4px) と合わせる */
-  flex-shrink: 0;
-}
+.size-stepper-v { flex-direction: column; left: 100%; top: 50%; transform: translate(-8px, -50%); }
+.size-stepper-h { left: 50%; top: 100%; transform: translate(-50%, -8px); }
+/* お試しプレイ中は盤面がモーダルに移動するので、サイズ変更ボタンは隠す */
+.play-modal .size-stepper { display: none; }
 .stepper-btn {
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
-  border: 1px solid var(--line-soft);
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--wall-edge);
   background: var(--ink-800);
   color: var(--text-bright);
   font-weight: 700;
@@ -361,6 +351,10 @@ input[type="number"] { width: 72px; }
   justify-content: center;
   flex-shrink: 0;
 }
+.size-stepper-v .stepper-btn:first-child { border-radius: 8px 8px 0 0; border-bottom-width: 0; }
+.size-stepper-v .stepper-btn:last-child { border-radius: 0 0 8px 8px; }
+.size-stepper-h .stepper-btn:first-child { border-radius: 8px 0 0 8px; border-right-width: 0; }
+.size-stepper-h .stepper-btn:last-child { border-radius: 0 8px 8px 0; }
 .stepper-btn:hover { border-color: var(--accent); color: var(--accent-strong); }
 
 .tool-btn {
@@ -389,7 +383,7 @@ input[type="number"] { width: 72px; }
 #grid-wrap {
   overflow: auto;
   border-radius: 10px;
-  padding: 4px;
+  padding: 4px 24px 24px 4px; /* 右と下は、辺からはみ出す＋－ボタンが切れないための余白 */
   max-height: 70vh;
   max-width: 100%; /* 計算がズレても、この枠から絶対にはみ出さないようにする最終防御ライン */
   flex: 1 1 auto;
@@ -398,6 +392,7 @@ input[type="number"] { width: 72px; }
      ここに付けると、盤面より広い枠全体に方眼が伸びて、
      指定した幅より盤面が広く見えるバグになる（実際に発生した）。 */
 }
+.play-modal #grid-wrap { padding: 4px; }
 #grid {
   position: relative;
   background-color: var(--paper);
@@ -810,21 +805,18 @@ input[type="number"] { width: 72px; }
         </div>
       </div>
       <div class="board-area">
-        <div class="board-h-group">
-          <div id="grid-wrap"><div id="grid"></div></div>
-          <div class="size-stepper size-stepper-v">
-            <button class="stepper-btn" id="btn-width-inc" title="幅を+1">＋</button>
-            <button class="stepper-btn" id="btn-width-dec" title="幅を-1">－</button>
-          </div>
-        </div>
-        <div class="board-bottom-row">
-          <div class="board-bottom-grid-slot">
+        <div id="grid-wrap">
+          <div id="grid-frame">
+            <div id="grid"></div>
+            <div class="size-stepper size-stepper-v">
+              <button class="stepper-btn" id="btn-width-inc" type="button" title="幅を+1" aria-label="幅を1マス増やす">＋</button>
+              <button class="stepper-btn" id="btn-width-dec" type="button" title="幅を-1" aria-label="幅を1マス減らす">－</button>
+            </div>
             <div class="size-stepper size-stepper-h">
-              <button class="stepper-btn" id="btn-height-dec" title="高さを-1">－</button>
-              <button class="stepper-btn" id="btn-height-inc" title="高さを+1">＋</button>
+              <button class="stepper-btn" id="btn-height-dec" type="button" title="高さを-1" aria-label="高さを1マス減らす">－</button>
+              <button class="stepper-btn" id="btn-height-inc" type="button" title="高さを+1" aria-label="高さを1マス増やす">＋</button>
             </div>
           </div>
-          <div class="size-stepper-spacer"></div>
         </div>
       </div>
     </div>
@@ -1539,12 +1531,16 @@ function updateCellSize() {
   const MIN_SIZE = 16; // 画面が狭くてもこれより小さくはしない下限（それでも収まらない時は#grid-wrapのスクロールに任せる）
 
   const wrapWidth = wrapEl.clientWidth || document.documentElement.clientWidth || window.innerWidth || 640;
-  const availableWidth = Math.max(120, wrapWidth - 8);
+  const wrapStyle = getComputedStyle(wrapEl);
+  const paddingX = parseFloat(wrapStyle.paddingLeft) + parseFloat(wrapStyle.paddingRight);
+  const availableWidth = Math.max(120, wrapWidth - paddingX);
 
   const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 800;
   const wrapTop = wrapEl.getBoundingClientRect ? wrapEl.getBoundingClientRect().top : 120;
   const reservedBelow = 50; // ステータス行などの分をおおまかに差し引く
-  const availableHeight = Math.max(120, viewportHeight - wrapTop - reservedBelow);
+  const paddingY = parseFloat(wrapStyle.paddingTop) + parseFloat(wrapStyle.paddingBottom);
+  const maxWrapHeight = parseFloat(wrapStyle.maxHeight) || Infinity; // #grid-wrap の max-height: 70vh
+  const availableHeight = Math.max(120, Math.min(viewportHeight - wrapTop - reservedBelow, maxWrapHeight) - paddingY);
 
   const sizeByWidth = Math.floor(availableWidth / Math.max(1, w));
   const sizeByHeight = Math.floor(availableHeight / Math.max(1, h));
@@ -2418,7 +2414,7 @@ function init() {
     renderGrid();
   });
 
-  // 盤面プレビューの右端・下端の＋－ボタン：1マスずつ幅・高さを変える
+  // 盤面の右辺・下辺に乗っている＋－ボタン：1マスずつ幅・高さを変える
   function stepSize(dw, dh) {
     if (playState) exitPlayMode();
     const w = Math.max(3, Math.min(40, state.width + dw));
