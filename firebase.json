@@ -5,7 +5,29 @@
       "firebase.json",
       "**/.*",
       "**/.*/**",
-      "**/node_modules/**"
+      "**/node_modules/**",
+      "editor.html",
+      "generate_assets.py",
+      "assets_source/**",
+      "tools/**",
+      "*.py"
+    ],
+    "redirects": [
+      {
+        "source": "/",
+        "destination": "/puzzle",
+        "type": 302
+      }
+    ],
+    "rewrites": [
+      {
+        "source": "/puzzle",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/puzzle/**",
+        "destination": "/index.html"
+      }
     ]
   }
 }

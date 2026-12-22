@@ -303,6 +303,110 @@ main { width: 100%; }
   flex-shrink: 0;
 }
 
+/* ---------- カテゴリ選択（中級／上級） ---------- */
+.category-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  max-width: 640px;
+}
+.category-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  text-align: left;
+  border: 1px solid var(--line-soft);
+  background: linear-gradient(180deg, var(--ink-800), var(--ink-900));
+  border-radius: 12px;
+  padding: 20px 20px 18px;
+  cursor: pointer;
+  color: var(--text-bright);
+  font-family: inherit;
+  transition: border-color 0.12s ease, background 0.12s ease, transform 0.12s ease;
+}
+.category-card:hover {
+  border-color: var(--accent-soft);
+  background: linear-gradient(180deg, var(--ink-700), var(--ink-800));
+  transform: translateY(-1px);
+}
+.category-card .category-card-name {
+  font-size: 20px;
+  font-weight: 800;
+}
+.category-card .category-card-desc {
+  font-size: 12.5px;
+  color: var(--text-dim);
+  line-height: 1.6;
+}
+.category-card .category-card-progress {
+  margin-top: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+}
+
+/* ---------- カテゴリ別ステージ選択（例題＋パズル） ---------- */
+.btn-small {
+  padding: 6px 12px;
+  font-size: 12.5px;
+  margin-bottom: 14px;
+}
+.category-title {
+  margin: 0 0 4px;
+  font-size: 22px;
+  font-weight: 800;
+}
+.section-heading {
+  margin: 22px 0 10px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+}
+.section-heading:first-of-type {
+  margin-top: 10px;
+}
+
+.intro-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* パズル番号グリッド：問題数が増えても崩れないよう自動折り返しのレスポンシブグリッド */
+.puzzle-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  gap: 8px;
+  max-width: 720px;
+}
+.puzzle-num-btn {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line-soft);
+  background: linear-gradient(180deg, var(--ink-800), var(--ink-900));
+  border-radius: 9px;
+  color: var(--text-bright);
+  font-family: ui-monospace, "Courier New", monospace;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+.puzzle-num-btn:hover {
+  border-color: var(--accent-soft);
+  background: linear-gradient(180deg, var(--ink-700), var(--ink-800));
+}
+.puzzle-num-btn.is-cleared {
+  border-color: rgba(127, 216, 164, 0.35);
+  background: rgba(127, 216, 164, 0.12);
+  color: var(--success);
+}
+
 /* ---------- 盤面 ---------- */
 #board-wrap {
   width: 100%;
@@ -458,7 +562,7 @@ main { width: 100%; }
   pointer-events: none;
   background-repeat: no-repeat;
   background-size: 100% 100%;
-  background-image: url("assets/wall.png");
+  background-image: url("/assets/wall.png");
 }
 .edge-wall-h { transform: rotate(90deg); }
 
@@ -473,7 +577,7 @@ main { width: 100%; }
   pointer-events: none;
   background-repeat: no-repeat;
   background-size: 100% 100%;
-  background-image: url("assets/arrow.png");
+  background-image: url("/assets/arrow.png");
 }
 .edge-oneway-bar.dir-left { transform: scaleX(-1); }
 .edge-oneway-bar.dir-down { transform: rotate(90deg); }
@@ -490,38 +594,38 @@ main { width: 100%; }
 }
 
 .block-number {
-  background-image: url("assets/block_number.png");
+  background-image: url("/assets/block_number.png");
   color: var(--number-text);
 }
 .block-number.fixed {
   /* 複数background-image：先に書いた方が手前。赤い枠(透明中心)をベースの塗りの上に重ねる */
-  background-image: url("assets/border_fixed.png"), url("assets/block_number.png");
+  background-image: url("/assets/border_fixed.png"), url("/assets/block_number.png");
 }
 
 .block-symbol {
-  background-image: url("assets/block_symbol.png");
+  background-image: url("/assets/block_symbol.png");
   color: var(--symbol-text);
 }
 .block-symbol.fixed {
-  background-image: url("assets/border_fixed.png"), url("assets/block_symbol.png");
+  background-image: url("/assets/border_fixed.png"), url("/assets/block_symbol.png");
 }
 
 /* まだ成立していない「＝」ブロック：少し赤みを帯びた画像に差し替えて、右上に！バッジ画像を出す */
 .block-symbol.eq-unsatisfied {
-  background-image: url("assets/block_symbol_unsatisfied.png");
+  background-image: url("/assets/block_symbol_unsatisfied.png");
 }
 .block-symbol.fixed.eq-unsatisfied {
-  background-image: url("assets/border_fixed.png"), url("assets/block_symbol_unsatisfied.png");
+  background-image: url("/assets/border_fixed.png"), url("/assets/block_symbol_unsatisfied.png");
 }
 
 .block-letter {
-  background-image: url("assets/block_letter.png");
+  background-image: url("/assets/block_letter.png");
   color: var(--letter-text);
   /* Unicodeの数学用イタリック文字（𝑎, 𝑥 など）を使うので、グリフ自体がすでに斜体。
      CSS側でfont-style:italicはかけない（二重に斜めになってしまうため）。 */
 }
 .block-letter.fixed {
-  background-image: url("assets/border_fixed.png"), url("assets/block_letter.png");
+  background-image: url("/assets/border_fixed.png"), url("/assets/block_letter.png");
 }
 
 .eq-warning-badge {
@@ -531,7 +635,7 @@ main { width: 100%; }
   height: calc(var(--cell-size) * 0.34);
   min-width: 14px;
   min-height: 14px;
-  background-image: url("assets/warning_badge.png");
+  background-image: url("/assets/warning_badge.png");
   background-size: 100% 100%;
   pointer-events: none;
 }
