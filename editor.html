@@ -449,16 +449,16 @@ input[type="number"] { width: 72px; }
 
 /* 一方通行：右向きの画像1枚だけを使い回す。
    left = 反転(scaleX)、down/up = 回転(rotate)。
-   両端ティール→中央黒のグラデーションと帯の形は画像に焼き込み済み。 */
+   点線と丸い矢印は画像に焼き込み済み。幅はマスの大きさに合わせて変わる。 */
 .edge-oneway-bar {
   position: absolute;
   z-index: 2;
-  width: 12px;
+  width: calc(var(--cell-size) * 0.4);
   height: var(--cell-size);
   pointer-events: none;
   background-repeat: no-repeat;
   background-size: 100% 100%;
-  background-image: url("assets/arrow.png");
+  background-image: url("assets/oneway.png");
 }
 .edge-oneway-bar.dir-left { transform: scaleX(-1); }
 .edge-oneway-bar.dir-down { transform: rotate(90deg); }
@@ -2283,7 +2283,7 @@ function renderEdgeVisuals(gridEl) {
         const dirClass = t === ">" ? "dir-right" : "dir-left";
         const bar = document.createElement("div");
         bar.className = `edge-oneway-bar ${dirClass}`;
-        bar.style.left = `calc(var(--cell-size) * ${x + 1} - 6px)`;
+        bar.style.left = `calc(var(--cell-size) * ${x + 0.8})`;
         bar.style.top = `calc(var(--cell-size) * ${y})`;
         bar.style.height = "var(--cell-size)";
         gridEl.appendChild(bar);
@@ -2305,12 +2305,12 @@ function renderEdgeVisuals(gridEl) {
         const dirClass = t === "v" ? "dir-down" : "dir-up";
         const bar = document.createElement("div");
         bar.className = `edge-oneway-bar ${dirClass}`;
-        // .edge-oneway-bar のデフォルト形状（幅12px・高さ1マス分）は縦向き用のまま変えない。
+        // .edge-oneway-bar のデフォルト形状（幅0.4マス・高さ1マス分）は縦向き用のまま変えない。
         // 横向きはCSSのrotate(90deg)で見た目だけ回すので、位置だけ
         // 「回転後に見せたい横向きの中心」に合わせておけばよい（本体ゲームと同じ方式）。
         // ここで幅・高さを横向き用に上書きしてしまうと、回転後に一方通行の帯が
         // マス全体を覆うように広がって表示されてしまう（実際に発生したバグ）。
-        bar.style.left = `calc(var(--cell-size) * ${x} + var(--cell-size) * 0.5 - 6px)`;
+        bar.style.left = `calc(var(--cell-size) * ${x + 0.3})`;
         bar.style.top = `calc(var(--cell-size) * ${y + 1} - var(--cell-size) * 0.5)`;
         gridEl.appendChild(bar);
       }

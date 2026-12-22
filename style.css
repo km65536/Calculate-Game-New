@@ -568,16 +568,16 @@ main { width: 100%; }
 
 /* 一方通行：右向きの画像1枚だけを使い回す。
    left = 反転(scaleX)、down/up = 回転(rotate)。
-   両端ティール→中央黒のグラデーションと帯の形は画像に焼き込み済み。 */
+   点線と丸い矢印は画像に焼き込み済み。幅はマスの大きさに合わせて変わる。 */
 .edge-oneway-bar {
   position: absolute;
   z-index: 2;
-  width: 12px;
+  width: calc(var(--cell-size) * 0.4);
   height: var(--cell-size);
   pointer-events: none;
   background-repeat: no-repeat;
   background-size: 100% 100%;
-  background-image: url("/assets/arrow.png");
+  background-image: url("/assets/oneway.png");
 }
 .edge-oneway-bar.dir-left { transform: scaleX(-1); }
 .edge-oneway-bar.dir-down { transform: rotate(90deg); }
