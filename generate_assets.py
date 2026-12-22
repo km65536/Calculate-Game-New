@@ -1,12 +1,12 @@
 """
 Equation Blocks — 素材生成スクリプト
 
-盤面上の見た目(ブロックの背景、一方通行の帯、壁の帯、！マーク)を
+盤面上の見た目(ブロックの背景、一方通行の矢印、壁の帯、！マーク)を
 CSSのclip-path/gradientで作るのをやめて、あらかじめPNG画像として
 書き出しておき、ゲーム側はそれを読み込んで表示する。
 
 なるべく画像の枚数を減らすため：
-  - 一方通行の帯は「右向き」の1枚だけを作り、他の3方向はCSSの
+  - 一方通行は「右向き」の1枚だけを作り、他の3方向はCSSの
     transform（反転・回転）で対応する。
   - 壁の帯も「縦向き」の1枚だけを作り、横向きはCSSのrotateで対応する。
   - 固定ブロックは「赤い枠だけの透明PNG」を1枚作り、ベースの色つき
@@ -30,7 +30,7 @@ SYMBOL_FILL = (251, 233, 160, 255)   # --symbol-fill #fbe9a0
 SYMBOL_UNSATISFIED_FILL = (240, 182, 168, 255)  # 未成立の＝：赤みを帯びた色
 LETTER_FILL = (221, 208, 247, 255)   # --letter-fill #ddd0f7（文字ブロック＝変数）
 FIXED_EDGE = (209, 69, 61, 255)      # --fixed-edge / --wall-edge #d1453d
-ONEWAY = (87, 199, 212, 255)         # --oneway #57c7d4
+ONEWAY = (15, 127, 143, 255)         # 一方通行の点線と丸。白い盤面でもはっきり見える濃い青緑
 INK_950 = (11, 20, 32, 255)          # --ink-950
 DANGER = (224, 85, 75, 255)          # --danger #e0554b
 WHITE = (255, 255, 255, 255)
@@ -85,58 +85,31 @@ def make_border_overlay(final=256):
 
 
 # =========================================================
-# 2. 一方通行の帯（右向きの1枚だけ作る。他はCSSのtransformで対応）
-#    端は直線・中央だけ曲がる。両端ティール→中央黒のグラデーション。
+# 2. 一方通行（右向きの1枚だけ作る。他はCSSのtransformで対応）
 # =========================================================
-def lerp(a, b, t):
-    return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(4))
+def make_oneway(final=(160, 400)):
+    """右向きの一方通行：点線の真ん中に、丸で囲んだ矢印（幅0.4マス、高さ1マス）。
+       これ1枚を使い回す：left = scaleX(-1)、down = rotate(90deg)、up = rotate(-90deg)。"""
+    img = Image.new("RGBA", (final[0] * SS, final[1] * SS), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    u = final[1] * SS / 100  # 1マスを100とした時の1目盛り
 
+    def dot(x, y, r, fill):
+        draw.ellipse([(x - r) * u, (y - r) * u, (x + r) * u, (y + r) * u], fill=fill)
 
-def gradient_column(height, stops):
-    """縦方向グラデーションの1列ぶんのRGBAリストを作る。stops = [(pos0-1, color), ...]"""
-    colors = []
-    for y in range(height):
-        t = y / max(1, height - 1)
-        for i in range(len(stops) - 1):
-            p0, c0 = stops[i]
-            p1, c1 = stops[i + 1]
-            if p0 <= t <= p1:
-                local_t = 0 if p1 == p0 else (t - p0) / (p1 - p0)
-                colors.append(lerp(c0, c1, local_t))
-                break
-        else:
-            colors.append(stops[-1][1])
-    return colors
+    def stroke(points, width, fill):  # 両端と角が丸い線
+        draw.line([(x * u, y * u) for x, y in points], fill=fill, width=round(width * u))
+        for x, y in points:
+            dot(x, y, width / 2, fill)
 
-
-STOPS = [(0.0, ONEWAY), (0.32, ONEWAY), (0.5, INK_950), (0.68, ONEWAY), (1.0, ONEWAY)]
-
-
-def make_arrow(final=(60, 240)):
-    """右向きの縦長の帯（幅12px相当、高さ=1マス）。これ1枚を使い回す：
-       left = scaleX(-1)、down = rotate(90deg)、up = rotate(-90deg)。"""
-    w, h = final[0] * SS, final[1] * SS
-    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-
-    grad = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    col_colors = gradient_column(h, STOPS)
-    for y, c in enumerate(col_colors):
-        ImageDraw.Draw(grad).line([(0, y), (w, y)], fill=c)
-
-    mask = Image.new("L", (w, h), 0)
-    md = ImageDraw.Draw(mask)
-
-    def pt(px, py):
-        return (px / 100 * w, py / 100 * h)
-
-    points = [
-        pt(25, 0), pt(75, 0), pt(75, 32), pt(100, 50), pt(75, 68), pt(75, 100),
-        pt(25, 100), pt(25, 68), pt(50, 50), pt(25, 32),
-    ]
-    md.polygon(points, fill=255)
-
-    img = Image.composite(grad, img, mask)
-    save(img, "arrow.png", final)
+    # 点線。隣の辺に続けて並べても間隔が変わらないように、17ずつの間隔で置く
+    for y in (8.5, 25.5, 74.5, 91.5):
+        stroke([(20, y - 2), (20, y + 2)], 7, ONEWAY)
+    dot(20, 50, 19.5, WHITE)
+    dot(20, 50, 16.5, ONEWAY)
+    stroke([(11, 50), (28, 50)], 5, WHITE)
+    stroke([(21, 42), (29, 50), (21, 58)], 5, WHITE)
+    save(img, "oneway.png", final)
 
 
 # =========================================================
@@ -189,7 +162,7 @@ if __name__ == "__main__":
     make_block_fill(LETTER_FILL, "block_letter.png")
     make_border_overlay()
 
-    make_arrow()
+    make_oneway()
     make_wall()
     make_warning_badge()
 

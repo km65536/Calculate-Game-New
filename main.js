@@ -938,7 +938,7 @@ function renderEdges(container) {
         const dirClass = t === ">" ? "dir-right" : "dir-left";
         const bar = document.createElement("div");
         bar.className = `edge-oneway-bar ${dirClass}`;
-        bar.style.left = `calc(${cellPx(x + 1)} - 6px)`;
+        bar.style.left = cellPx(x + 0.8);
         bar.style.top = cellPx(y);
         target.appendChild(bar);
       }
@@ -959,7 +959,7 @@ function renderEdges(container) {
         const dirClass = t === "v" ? "dir-down" : "dir-up";
         const bar = document.createElement("div");
         bar.className = `edge-oneway-bar ${dirClass}`;
-        bar.style.left = `calc(${cellPx(x)} + var(--cell-size) * 0.5 - 6px)`;
+        bar.style.left = cellPx(x + 0.3);
         bar.style.top = `calc(${cellPx(y + 1)} - var(--cell-size) * 0.5)`;
         target.appendChild(bar);
       }
