@@ -769,7 +769,6 @@ function cacheEls() {
   els.categoryList = document.getElementById("category-list");
   els.btnToCategories = document.getElementById("btn-to-categories");
   els.categoryTitle = document.getElementById("category-title");
-  els.categoryProgress = document.getElementById("category-progress");
   els.introList = document.getElementById("intro-list");
   els.puzzleGrid = document.getElementById("puzzle-grid");
   els.levelName = document.getElementById("current-level-name");
@@ -838,30 +837,17 @@ const CATEGORY_DESC = {
   advanced: "数字・記号に加えて、文字ブロック（変数）も使う問題です。",
 };
 
-// カテゴリ内の総問題数（例題＋通常パズル）とクリア済み数を数える
-function countCategoryProgress(category, meta) {
-  const introCount = meta.introCount || 0;
-  const puzzleCount = meta.puzzleCount || 0;
-  const total = introCount + puzzleCount;
-  let cleared = 0;
-  for (let i = 1; i <= introCount; i++) if (state.cleared.has(puzzleKey(category, "intro", String(i)))) cleared++;
-  for (let i = 1; i <= puzzleCount; i++) if (state.cleared.has(puzzleKey(category, "puzzle", String(i)))) cleared++;
-  return { cleared, total };
-}
-
 function renderCategoriesList() {
   els.categoryList.innerHTML = "";
   for (const category of CATEGORY_KEYS) {
     const meta = state.categories[category];
     if (!meta) continue;
-    const { cleared, total } = countCategoryProgress(category, meta);
     const card = document.createElement("button");
     card.type = "button";
     card.className = "category-card";
     card.innerHTML = `
       <span class="category-card-name">${escapeHTML(meta.name)}</span>
       <span class="category-card-desc">${escapeHTML(CATEGORY_DESC[category] || "")}</span>
-      <span class="category-card-progress">クリア状況：${cleared} / ${total}</span>
     `;
     card.addEventListener("click", () => showCategoryScreen(category));
     els.categoryList.appendChild(card);
@@ -880,8 +866,6 @@ function renderCategoriesList() {
 
 async function renderCategoryScreenContent(category, meta) {
   els.categoryTitle.textContent = meta.name;
-  const { cleared, total } = countCategoryProgress(category, meta);
-  els.categoryProgress.textContent = total ? `クリア状況：${cleared} / ${total}` : "";
 
   // 例題一覧：タイトルが分かるカード表示にするため、実ファイルを読んでnameを取得する。
   // 例題は数が少ない想定（大量に増えるのは通常パズルの方）なので、
