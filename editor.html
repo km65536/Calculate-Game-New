@@ -103,6 +103,9 @@ h1 span { color: var(--text-bright); }
   /* 盤面プレビューをメインとして目立たせる：横幅いっぱいに使い、盤面自体も大きめに表示する */
   max-width: none;
 }
+/* 右寄せ(float)の「お試しプレイ」ボタンが見出しの下にはみ出すと、盤面がそれを避けて
+   細くなってしまうので、見出しの中に収める */
+.panel-board h2 { display: flow-root; }
 
 .panel {
   background: linear-gradient(180deg, var(--ink-800), var(--ink-900));
@@ -169,7 +172,7 @@ input[type="number"] { width: 72px; }
   min-width: 0; /* flexの「中身より縮まない」トラップを防ぐ保険 */
 }
 @media (max-width: 720px) {
-  .board-row { flex-direction: column; }
+  .board-row { flex-direction: column; align-items: stretch; } /* 盤面が画面の幅いっぱいを使えるように */
 }
 /* スマホの縦画面のときは、ツールバーは盤面の上ではなく下に来るようにする */
 @media (max-width: 720px) and (orientation: portrait) {
@@ -309,47 +312,34 @@ input[type="number"] { width: 72px; }
   .toolbar-subpanel { flex-basis: 100%; order: 10; }
 }
 
-/* ---- 盤面プレビューの右端・下端にある、1マスずつサイズを変えるボタン ---- */
+/* ---- 盤面の右辺・下辺の真上に乗る、1マスずつサイズを変えるボタン ---- */
 .board-area {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
   min-width: 0;
   flex: 1 1 auto;
 }
-.board-h-group {
-  display: flex;
-  align-items: center; /* 縦のステッパー(＋－)が盤面の高さの真ん中らへんに来るように */
-  gap: 4px;
-  min-width: 0; /* flexの「中身より縮まない」トラップを防ぐ保険 */
+/* 盤面とぴったり同じ大きさの枠。＋－ボタンはこの枠を基準に置くので、
+   盤面が大きくなっても小さくなっても、必ず辺の真ん中に乗る。
+   盤面の内側にかかるのは8pxだけにして、端のマスの中身を隠さないようにする。 */
+#grid-frame {
+  position: relative;
+  width: max-content;
 }
 .size-stepper {
+  position: absolute;
+  z-index: 8; /* マスや辺の当たり判定(z-index: 4)より手前 */
   display: flex;
-  gap: 4px;
-  flex-shrink: 0;
+  border-radius: 9px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
 }
-.size-stepper-v { flex-direction: column; }
-/* 下段：横のステッパー(－＋)を「盤面(#grid-wrap)の幅の真ん中」に合わせる。
-   縦ステッパーの分の幅(スペーサー)を右側に足しておくことで、
-   盤面全体ではなく盤面そのものの中央にそろう。 */
-.board-bottom-row {
-  display: flex;
-}
-.board-bottom-grid-slot {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  justify-content: center;
-}
-.size-stepper-spacer {
-  width: 30px; /* size-stepper-v の幅(26px) + board-h-groupのgap(4px) と合わせる */
-  flex-shrink: 0;
-}
+.size-stepper-v { flex-direction: column; left: 100%; top: 50%; transform: translate(-8px, -50%); }
+.size-stepper-h { left: 50%; top: 100%; transform: translate(-50%, -8px); }
+/* お試しプレイ中は盤面がモーダルに移動するので、サイズ変更ボタンは隠す */
+.play-modal .size-stepper { display: none; }
 .stepper-btn {
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
-  border: 1px solid var(--line-soft);
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--wall-edge);
   background: var(--ink-800);
   color: var(--text-bright);
   font-weight: 700;
@@ -361,6 +351,10 @@ input[type="number"] { width: 72px; }
   justify-content: center;
   flex-shrink: 0;
 }
+.size-stepper-v .stepper-btn:first-child { border-radius: 8px 8px 0 0; border-bottom-width: 0; }
+.size-stepper-v .stepper-btn:last-child { border-radius: 0 0 8px 8px; }
+.size-stepper-h .stepper-btn:first-child { border-radius: 8px 0 0 8px; border-right-width: 0; }
+.size-stepper-h .stepper-btn:last-child { border-radius: 0 8px 8px 0; }
 .stepper-btn:hover { border-color: var(--accent); color: var(--accent-strong); }
 
 .tool-btn {
@@ -389,7 +383,7 @@ input[type="number"] { width: 72px; }
 #grid-wrap {
   overflow: auto;
   border-radius: 10px;
-  padding: 4px;
+  padding: 4px 24px 24px 4px; /* 右と下は、辺からはみ出す＋－ボタンが切れないための余白 */
   max-height: 70vh;
   max-width: 100%; /* 計算がズレても、この枠から絶対にはみ出さないようにする最終防御ライン */
   flex: 1 1 auto;
@@ -398,6 +392,7 @@ input[type="number"] { width: 72px; }
      ここに付けると、盤面より広い枠全体に方眼が伸びて、
      指定した幅より盤面が広く見えるバグになる（実際に発生した）。 */
 }
+.play-modal #grid-wrap { padding: 4px; }
 #grid {
   position: relative;
   background-color: var(--paper);
@@ -772,6 +767,113 @@ input[type="number"] { width: 72px; }
   justify-content: center;
   flex-wrap: wrap;
 }
+
+/* ========================================================
+   スマホの縦画面：盤面のマスを選んで、下のキーで入力する画面
+   （JS側の PHONE_QUERY と同じ条件にしておくこと）
+   ======================================================== */
+.phone-only { display: none; }
+@media (max-width: 720px) and (orientation: portrait) {
+  .phone-only { display: revert; }
+  header.top, .footnote, #editor-toolbar, #status, .panel-board > h2, .edge-hitzone { display: none; }
+  .cell:hover { outline: none; }
+
+  /* 画面全体を「見出し・盤面・キー」の3段にして、ページ自体はスクロールさせない */
+  #app { height: 100vh; height: 100dvh; max-width: none; padding: 0; gap: 0; }
+  .panel-board {
+    flex: 1 1 auto; min-height: 0;
+    display: flex; flex-direction: column;
+    padding: 0; border: 0; border-radius: 0; background: none;
+  }
+  .board-row { flex: 1 1 auto; min-height: 0; flex-direction: column; }
+  .board-area { display: flex; min-height: 0; }
+  #app #grid-wrap { display: flex; max-height: none; padding: 10px 34px 34px 12px; border-radius: 0; }
+  #app #grid-frame { margin: auto; flex: none; }
+
+  .phone-header {
+    display: flex; align-items: center; gap: 2px;
+    flex: none; height: 60px; padding: 0 10px 0 16px;
+  }
+  .phone-title { flex: 1; min-width: 0; line-height: 1.35; }
+  .phone-title > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #phone-name { font-size: 16px; font-weight: 700; }
+  #phone-status { font-size: 12px; color: var(--success); }
+  #phone-status.warn { color: #ff9a90; }
+  .phone-icon-btn {
+    display: flex; align-items: center; justify-content: center;
+    width: 42px; height: 44px; padding: 0; border: 0; border-radius: 12px;
+    background: none; color: var(--text-bright);
+  }
+  .phone-icon-btn:disabled { opacity: 0.35; }
+  .phone-play { flex: none; height: 44px; font-size: 15px; border-radius: 12px; }
+
+  .phone-strip {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    flex: none; min-height: 44px; padding: 0 12px 8px 16px;
+    font-size: 13px; color: #c3d3e2;
+  }
+  #phone-zoom { height: 40px; }
+
+  .keypad {
+    --key-h: clamp(36px, 5.4vh, 46px);
+    display: flex; flex-direction: column; gap: 8px;
+    flex: none; padding: 10px 12px 14px;
+    background: var(--ink-900); border-top: 1px solid var(--ink-700); border-radius: 20px 20px 0 0;
+  }
+  .keypad-sides { display: grid; grid-template-columns: auto repeat(4, minmax(0, 1fr)); gap: 6px; align-items: center; }
+  .keypad-sides span { font-size: 12px; color: #c3d3e2; padding-right: 4px; }
+  .keypad-keys { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .key {
+    height: var(--key-h); padding: 0; border: 0; border-radius: 10px;
+    background: var(--ink-700); color: var(--text-bright);
+    font-family: inherit; font-size: 14px; font-weight: 700;
+  }
+  .key:active { filter: brightness(0.8); }
+  .key:disabled { opacity: 0.4; }
+  .key[data-kind] { font-size: 20px; }
+  .key[data-kind="number"] { background: var(--number-fill); color: var(--number-text); }
+  .key[data-kind="symbol"] { background: var(--symbol-fill); color: var(--symbol-text); }
+  .key[data-kind="letter"] { background: var(--letter-fill); color: var(--letter-text); }
+  .key-wide { grid-column: span 2; }
+  .key-side { font-size: 13px; }
+  .key-side.has-wall { background: #4a2230; }
+  .key-side.has-oneway { background: #163c48; }
+  .key.active { background: var(--accent-strong); color: #29200a; }
+
+  /* 今選んでいるマス */
+  .phone-cursor {
+    position: absolute; z-index: 5; pointer-events: none;
+    width: var(--cell-size); height: var(--cell-size);
+    border: 3px solid #d98a00; border-radius: 5px;
+  }
+
+  .stepper-btn { width: 32px; height: 36px; font-size: 17px; }
+  .size-stepper-h .stepper-btn { height: 32px; width: 36px; }
+
+  /* 「…」で開く、ステージ情報・JSONのシート */
+  .layout-secondary { display: none; }
+  .phone-sheet-open .layout-secondary {
+    display: block; position: fixed; inset: 0; z-index: 200; overflow-y: auto;
+    padding: 0 12px 24px; background: var(--ink-950);
+  }
+  .phone-sheet-header {
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 1; height: 60px;
+    background: var(--ink-950); font-size: 16px; font-weight: 700;
+  }
+  .phone-sheet-header .btn { height: 44px; }
+  .layout-secondary .panel { margin-top: 0; margin-bottom: 12px; }
+  .layout-secondary .btn { min-height: 44px; }
+  /* 16px未満の入力欄は、iPhoneでタップした時に画面が勝手に拡大されてしまう */
+  .layout-secondary input[type], .layout-secondary textarea { font-size: 16px; }
+  .layout-secondary #json-output { font-size: 16px; }
+  .layout-secondary .toolbar-size { border: 0; padding: 0; margin: 0; flex-wrap: wrap; }
+  .layout-secondary .toolbar-size-row { flex: 1 1 100%; gap: 8px; }
+  .layout-secondary .toolbar-size-row input { height: 44px; }
+
+  .play-modal-actions .btn { min-height: 44px; }
+  button { touch-action: manipulation; }
+}
 </style>
 </head>
 <body>
@@ -780,6 +882,18 @@ input[type="number"] { width: 72px; }
     <div class="brand-glyph">=</div>
     <h1>EQUATION BLOCKS <span>— マップエディタ</span></h1>
   </header>
+
+  <!-- スマホの縦画面だけに出る見出し -->
+  <div class="phone-only phone-header">
+    <div class="phone-title">
+      <div id="phone-name"></div>
+      <div id="phone-status"></div>
+    </div>
+    <button class="phone-icon-btn" id="phone-undo" type="button" aria-label="元に戻す"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5 4 9l4 4"/><path d="M4 9h10a5 5 0 0 1 0 10h-3"/></svg></button>
+    <button class="phone-icon-btn" id="phone-redo" type="button" aria-label="やり直す"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 5 4 4-4 4"/><path d="M20 9H10a5 5 0 0 0 0 10h3"/></svg></button>
+    <button class="phone-icon-btn" id="phone-more" type="button" aria-label="ステージ情報・JSON"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path stroke-width="3" d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
+    <button class="btn btn-primary phone-play" id="phone-play" type="button">▶ 試す</button>
+  </div>
 
   <!-- ===== メイン：盤面プレビュー（左に道具バー、右に盤面） ===== -->
   <div class="panel panel-board">
@@ -810,29 +924,43 @@ input[type="number"] { width: 72px; }
         </div>
       </div>
       <div class="board-area">
-        <div class="board-h-group">
-          <div id="grid-wrap"><div id="grid"></div></div>
-          <div class="size-stepper size-stepper-v">
-            <button class="stepper-btn" id="btn-width-inc" title="幅を+1">＋</button>
-            <button class="stepper-btn" id="btn-width-dec" title="幅を-1">－</button>
-          </div>
-        </div>
-        <div class="board-bottom-row">
-          <div class="board-bottom-grid-slot">
+        <div id="grid-wrap">
+          <div id="grid-frame">
+            <div id="grid"></div>
+            <div class="size-stepper size-stepper-v">
+              <button class="stepper-btn" id="btn-width-inc" type="button" title="幅を+1" aria-label="幅を1マス増やす">＋</button>
+              <button class="stepper-btn" id="btn-width-dec" type="button" title="幅を-1" aria-label="幅を1マス減らす">－</button>
+            </div>
             <div class="size-stepper size-stepper-h">
-              <button class="stepper-btn" id="btn-height-dec" title="高さを-1">－</button>
-              <button class="stepper-btn" id="btn-height-inc" title="高さを+1">＋</button>
+              <button class="stepper-btn" id="btn-height-dec" type="button" title="高さを-1" aria-label="高さを1マス減らす">－</button>
+              <button class="stepper-btn" id="btn-height-inc" type="button" title="高さを+1" aria-label="高さを1マス増やす">＋</button>
             </div>
           </div>
-          <div class="size-stepper-spacer"></div>
         </div>
       </div>
+    </div>
+    <!-- スマホの縦画面だけに出るキー。中身は buildKeypad() で作る -->
+    <div class="phone-only phone-strip">
+      <div id="phone-help"></div>
+      <button class="btn" id="phone-zoom" type="button"></button>
+    </div>
+    <div class="phone-only keypad">
+      <div class="keypad-sides" id="keypad-sides"><span>まわりの辺</span></div>
+      <div class="keypad-keys" id="keypad-keys"></div>
     </div>
     <div id="status" class="status-line status-ok">読み込み中…</div>
   </div>
 
   <!-- ===== 下：ステージ情報・JSON をコンパクトに ===== -->
   <div class="layout-secondary">
+    <div class="phone-only"><div class="phone-sheet-header">
+      ステージ情報・JSON
+      <button class="btn btn-primary" id="phone-sheet-close" type="button">閉じる</button>
+    </div></div>
+    <div class="phone-only"><div class="panel">
+      <h2>盤面のサイズ</h2>
+      <div id="phone-size-slot"></div>
+    </div></div>
     <div class="panel">
       <h2>ステージ情報</h2>
       <label class="field">
@@ -1535,16 +1663,34 @@ function updateCellSize() {
   const w = playState ? playState.width : state.width;
   const h = playState ? playState.height : state.height;
 
+  if (isPhoneMode() && !playState) {
+    // スマホの縦画面：盤面の枠はキーを除いた残り全部。その中に盤面全体が収まる大きさにする
+    const style = getComputedStyle(wrapEl);
+    const roomX = wrapEl.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const roomY = wrapEl.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    const fit = Math.max(16, Math.min(56, Math.floor(roomX / w), Math.floor(roomY / h)));
+    const zoomBtn = document.getElementById("phone-zoom");
+    zoomBtn.hidden = fit >= PHONE_ZOOM_SIZE; // もう十分大きいなら拡大は要らない
+    zoomBtn.textContent = phoneZoomed ? "全体を表示" : "拡大する";
+    const size = phoneZoomed ? Math.max(fit, PHONE_ZOOM_SIZE) : fit;
+    document.documentElement.style.setProperty("--cell-size", `${size}px`);
+    return;
+  }
+
   const PREFERRED_SIZE = 72; // 基本はこの大きさを使う（一定値）。画面に余裕がある限り縮めない。
   const MIN_SIZE = 16; // 画面が狭くてもこれより小さくはしない下限（それでも収まらない時は#grid-wrapのスクロールに任せる）
 
   const wrapWidth = wrapEl.clientWidth || document.documentElement.clientWidth || window.innerWidth || 640;
-  const availableWidth = Math.max(120, wrapWidth - 8);
+  const wrapStyle = getComputedStyle(wrapEl);
+  const paddingX = parseFloat(wrapStyle.paddingLeft) + parseFloat(wrapStyle.paddingRight);
+  const availableWidth = Math.max(120, wrapWidth - paddingX);
 
   const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 800;
   const wrapTop = wrapEl.getBoundingClientRect ? wrapEl.getBoundingClientRect().top : 120;
   const reservedBelow = 50; // ステータス行などの分をおおまかに差し引く
-  const availableHeight = Math.max(120, viewportHeight - wrapTop - reservedBelow);
+  const paddingY = parseFloat(wrapStyle.paddingTop) + parseFloat(wrapStyle.paddingBottom);
+  const maxWrapHeight = parseFloat(wrapStyle.maxHeight) || Infinity; // #grid-wrap の max-height: 70vh
+  const availableHeight = Math.max(120, Math.min(viewportHeight - wrapTop - reservedBelow, maxWrapHeight) - paddingY);
 
   const sizeByWidth = Math.floor(availableWidth / Math.max(1, w));
   const sizeByHeight = Math.floor(availableHeight / Math.max(1, h));
@@ -1558,6 +1704,9 @@ function updateCellSize() {
 /* ---- 盤面の描画 ---- */
 function renderGrid() {
   if (playState) { renderPlayGrid(); return; }
+  recordHistory();
+  phoneCursor.x = Math.min(phoneCursor.x, state.width - 1);
+  phoneCursor.y = Math.min(phoneCursor.y, state.height - 1);
   updateCellSize();
   const gridEl = document.getElementById("grid");
   gridEl.innerHTML = "";
@@ -1579,6 +1728,7 @@ function renderGrid() {
           eraseCellAt(x, y);
           return;
         }
+        if (isPhoneMode()) { handlePhoneCellTap(x, y); return; }
         if (currentTool.kind === "move") { handleMoveModeClick(x, y); return; }
         if (currentTool.kind === "fixedToggle") { toggleFixedAt(x, y); return; }
         if (currentTool.kind === "wall" || currentTool.kind === "oneway") return; // 辺専用の道具はマスには効かない
@@ -1610,6 +1760,7 @@ function renderGrid() {
   renderEdgeVisuals(gridEl);
   renderEdgeHitzones(gridEl);
   renderMoveHighlights(gridEl);
+  renderPhoneUi(gridEl);
 
   updateJsonOutput();
   updateStatus();
@@ -2296,6 +2447,7 @@ function formatLevelJSON(level) {
 }
 
 function updateJsonOutput() {
+  document.getElementById("phone-name").textContent = document.getElementById("meta-name").value.trim() || "ステージ";
   const ta = document.getElementById("json-output");
   if (document.activeElement === ta) return; // 手で編集中は上書きしない
   ta.value = formatLevelJSON(buildLevelObject());
@@ -2321,22 +2473,32 @@ function buildBlocksFromCells() {
 
 function updateStatus() {
   const statusEl = document.getElementById("status");
+  // スマホの見出しに出す短い版
+  const setPhoneStatus = (text, warn) => {
+    const el = document.getElementById("phone-status");
+    el.textContent = `${state.width}×${state.height}・${text}`;
+    el.classList.toggle("warn", warn);
+  };
   const { blocksById, grid: grid2, unknown } = buildBlocksFromCells();
   if (unknown > 0) {
     statusEl.className = "status-line status-warn";
     statusEl.textContent = `⚠ 認識できないトークンが ${unknown} 個あります。`;
+    setPhoneStatus("不明なマスあり", true);
     return;
   }
   const result = checkWin(state.width, state.height, grid2, blocksById, state.edgesV, state.edgesH);
   if (!result.hasEquals) {
     statusEl.className = "status-line status-warn";
     statusEl.textContent = "⚠ ＝（または‖）ブロックがまだ1つもありません。クリア条件が存在しない状態です。";
+    setPhoneStatus("＝がない", true);
   } else if (result.win) {
     statusEl.className = "status-line status-warn";
     statusEl.textContent = "⚠ 今の配置のままだと最初からクリア済みの状態です。動かせるブロックを、正しい配置とは違う場所に置き直しましょう。";
+    setPhoneStatus("最初からクリア済み", true);
   } else {
     statusEl.className = "status-line status-ok";
     statusEl.textContent = "✓ ＝（または‖）を含む式があり、現在は未クリアの状態です。";
+    setPhoneStatus("未クリア", false);
   }
 }
 
@@ -2385,6 +2547,7 @@ function applyJsonToGrid() {
   document.getElementById("size-h").value = h;
   if (data.name) document.getElementById("meta-name").value = data.name;
   if (typeof data.hint === "string") document.getElementById("meta-hint").value = data.hint;
+  setPhoneSheetOpen(false); // スマホ：読み込んだ盤面が見えるようにシートを閉じる
   renderGrid();
 }
 
@@ -2394,6 +2557,7 @@ function init() {
   updateToolPreview();
   updateGridToolMode();
   rememberHomePositions();
+  initPhoneUi();
   state.cells = makeEmptyGrid(state.width, state.height, ".");
   state.edgesV = makeEmptyEdgesV(state.width, state.height);
   state.edgesH = makeEmptyEdgesH(state.width, state.height);
@@ -2418,7 +2582,7 @@ function init() {
     renderGrid();
   });
 
-  // 盤面プレビューの右端・下端の＋－ボタン：1マスずつ幅・高さを変える
+  // 盤面の右辺・下辺に乗っている＋－ボタン：1マスずつ幅・高さを変える
   function stepSize(dw, dh) {
     if (playState) exitPlayMode();
     const w = Math.max(3, Math.min(40, state.width + dw));
@@ -2475,6 +2639,195 @@ function init() {
   });
 
   renderGrid();
+}
+
+/* ========================================================
+   スマホの縦画面：マスを選んでキーで入力する
+   ======================================================== */
+const PHONE_QUERY = window.matchMedia("(max-width: 720px) and (orientation: portrait)");
+const PHONE_ZOOM_SIZE = 46; // 「拡大する」の時の1マスの大きさ(px)。指で無理なく押せる大きさ
+let phoneCursor = { x: 0, y: 0 }; // 今選んでいるマス
+let phoneZoomed = false;
+
+function isPhoneMode() { return PHONE_QUERY.matches; }
+
+/* ---- 元に戻す・やり直す ----
+   盤面を変える操作は必ず最後に renderGrid() を呼ぶので、そこで前回との違いを見て記録する。 */
+const HISTORY_LIMIT = 100;
+let historyPast = [];
+let historyFuture = [];
+let historyCurrent = null; // 今の盤面を文字列にしたもの
+
+function snapshotBoard() {
+  const { width, height, cells, edgesV, edgesH } = state;
+  return JSON.stringify({ width, height, cells, edgesV, edgesH });
+}
+function recordHistory() {
+  const now = snapshotBoard();
+  if (now === historyCurrent) return;
+  if (historyCurrent !== null) {
+    historyPast.push(historyCurrent);
+    if (historyPast.length > HISTORY_LIMIT) historyPast.shift();
+    historyFuture = [];
+  }
+  historyCurrent = now;
+}
+function stepHistory(from, to) {
+  if (!from.length) return;
+  to.push(historyCurrent);
+  historyCurrent = from.pop();
+  Object.assign(state, JSON.parse(historyCurrent));
+  document.getElementById("size-w").value = state.width;
+  document.getElementById("size-h").value = state.height;
+  moveSelected = null;
+  moveReachable = new Map();
+  renderGrid();
+}
+
+// 選んでいるマスの上下左右の辺。cycle は、ボタンを押すたびに切り替わる順番。
+function phoneSides() {
+  const { x, y } = phoneCursor;
+  const V = [".", "#", ">", "<"];
+  const H = [".", "#", "v", "^"];
+  return [
+    { name: "左", orientation: "v", x: x - 1, y, exists: x > 0, cycle: V },
+    { name: "上", orientation: "h", x, y: y - 1, exists: y > 0, cycle: H },
+    { name: "下", orientation: "h", x, y, exists: y < state.height - 1, cycle: H },
+    { name: "右", orientation: "v", x, y, exists: x < state.width - 1, cycle: V },
+  ];
+}
+const EDGE_TOKEN_LABEL = { ".": "なし", "#": "壁", ">": "→", "<": "←", "v": "↓", "^": "↑" };
+function edgeTokenOf(side) {
+  return (side.orientation === "v" ? state.edgesV : state.edgesH)[side.y][side.x];
+}
+
+function buildKeypad() {
+  const sidesEl = document.getElementById("keypad-sides");
+  for (let i = 0; i < 4; i++) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "key key-side";
+    b.addEventListener("click", () => {
+      const side = phoneSides()[i];
+      const next = side.cycle[(side.cycle.indexOf(edgeTokenOf(side)) + 1) % side.cycle.length];
+      cancelPhoneMove();
+      setEdgeAt(side.orientation, side.x, side.y, next);
+    });
+    sidesEl.appendChild(b);
+  }
+
+  const keysEl = document.getElementById("keypad-keys");
+  const addKey = (label, kind, onClick) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = kind ? "key" : "key key-wide";
+    if (kind) b.dataset.kind = kind;
+    b.textContent = label;
+    b.addEventListener("click", onClick);
+    keysEl.appendChild(b);
+    return b;
+  };
+  const tokenOf = { "×": "*", "÷": "/", "‖": "|", "≔": ":=" };
+  for (const label of "789+-()456×÷=‖123≔xyz0abcdfgh") {
+    const kind = /[0-9]/.test(label) ? "number" : LETTER_SET.has(label) ? "letter" : "symbol";
+    addKey(label, kind, () => typeAtCursor(tokenOf[label] || label));
+  }
+  addKey("固定する", null, () => { cancelPhoneMove(); toggleFixedAt(phoneCursor.x, phoneCursor.y); }).id = "key-fixed";
+  addKey("移動", null, () => {
+    if (moveSelected) clearMoveSelection();
+    else selectForMove(phoneCursor.x, phoneCursor.y);
+  }).id = "key-move";
+  addKey("消す", null, eraseAtCursor);
+}
+
+function cancelPhoneMove() {
+  moveSelected = null;
+  moveReachable = new Map();
+}
+
+// 選んでいるマスにブロックを置いて、式を続けて打てるように右隣へ進む
+function typeAtCursor(token) {
+  cancelPhoneMove();
+  state.cells[phoneCursor.y][phoneCursor.x] = token;
+  phoneCursor.x = Math.min(phoneCursor.x + 1, state.width - 1);
+  renderGrid();
+}
+
+// 選んでいるマスを空にする。もともと空なら、文字入力の削除キーと同じように左隣を消して戻る
+function eraseAtCursor() {
+  if (!isOccupiedCell(phoneCursor.x, phoneCursor.y) && phoneCursor.x > 0) phoneCursor.x -= 1;
+  eraseCellAt(phoneCursor.x, phoneCursor.y);
+}
+
+function handlePhoneCellTap(x, y) {
+  const moving = moveSelected && moveReachable.has(`${x},${y}`);
+  phoneCursor = { x, y };
+  if (moving) { handleMoveModeClick(x, y); return; }
+  cancelPhoneMove();
+  renderGrid();
+}
+
+function renderPhoneUi(gridEl) {
+  document.getElementById("phone-undo").disabled = historyPast.length === 0;
+  document.getElementById("phone-redo").disabled = historyFuture.length === 0;
+  if (!isPhoneMode()) return;
+
+  const cursor = document.createElement("div");
+  cursor.className = "phone-cursor";
+  cursor.style.left = `calc(var(--cell-size) * ${phoneCursor.x})`;
+  cursor.style.top = `calc(var(--cell-size) * ${phoneCursor.y})`;
+  gridEl.appendChild(cursor);
+  if (phoneZoomed) cursor.scrollIntoView({ block: "nearest", inline: "nearest" });
+
+  const token = state.cells[phoneCursor.y][phoneCursor.x];
+  const occupied = isOccupiedCell(phoneCursor.x, phoneCursor.y);
+  document.getElementById("phone-help").textContent = moveSelected
+    ? "移動先のマスをタップ"
+    : `${phoneCursor.y + 1}行 ${phoneCursor.x + 1}列を選択中`;
+  const fixedKey = document.getElementById("key-fixed");
+  fixedKey.disabled = !occupied;
+  fixedKey.textContent = occupied && token.endsWith("!") ? "固定を外す" : "固定する";
+  const moveKey = document.getElementById("key-move");
+  moveKey.disabled = !occupied;
+  moveKey.classList.toggle("active", !!moveSelected);
+
+  const sideButtons = document.querySelectorAll("#keypad-sides .key-side");
+  phoneSides().forEach((side, i) => {
+    const b = sideButtons[i];
+    const edge = side.exists ? edgeTokenOf(side) : ".";
+    b.disabled = !side.exists;
+    b.textContent = `${side.name} ${side.exists ? EDGE_TOKEN_LABEL[edge] : "端"}`;
+    b.classList.toggle("has-wall", edge === "#");
+    b.classList.toggle("has-oneway", edge !== "#" && edge !== ".");
+  });
+}
+
+function setPhoneSheetOpen(open) {
+  document.body.classList.toggle("phone-sheet-open", open);
+}
+
+// 縦画面とそれ以外が切り替わった時（起動時も含む）
+function applyPhoneMode() {
+  // サイズ入力と「全部空に」は、スマホでは「…」のシートの中へ移す
+  const sizeEl = document.querySelector(".toolbar-size");
+  document.getElementById(isPhoneMode() ? "phone-size-slot" : "editor-toolbar").appendChild(sizeEl);
+  setPhoneSheetOpen(false);
+  cancelPhoneMove();
+}
+
+function initPhoneUi() {
+  buildKeypad();
+  applyPhoneMode();
+  PHONE_QUERY.addEventListener("change", () => { applyPhoneMode(); renderGrid(); });
+  document.getElementById("phone-undo").addEventListener("click", () => stepHistory(historyPast, historyFuture));
+  document.getElementById("phone-redo").addEventListener("click", () => stepHistory(historyFuture, historyPast));
+  document.getElementById("phone-play").addEventListener("click", togglePlayMode);
+  document.getElementById("phone-more").addEventListener("click", () => setPhoneSheetOpen(true));
+  document.getElementById("phone-sheet-close").addEventListener("click", () => setPhoneSheetOpen(false));
+  document.getElementById("phone-zoom").addEventListener("click", () => {
+    phoneZoomed = !phoneZoomed;
+    renderGrid();
+  });
 }
 
 let resizeTimer = null;
