@@ -808,11 +808,10 @@ input[type="number"] { width: 72px; }
   .phone-play { flex: none; height: 44px; font-size: 15px; border-radius: 12px; }
 
   .phone-strip {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    flex: none; min-height: 44px; padding: 0 12px 8px 16px;
-    font-size: 13px; color: #c3d3e2;
+    display: flex; gap: 6px;
+    flex: none; padding: 0 12px 8px;
   }
-  #phone-zoom { height: 40px; }
+  .phone-strip .key { flex: 1 1 0; height: 42px; font-size: 13px; }
 
   .keypad {
     --key-h: clamp(36px, 5.4vh, 46px);
@@ -822,7 +821,15 @@ input[type="number"] { width: 72px; }
   }
   .keypad-sides { display: grid; grid-template-columns: auto repeat(4, minmax(0, 1fr)); gap: 6px; align-items: center; }
   .keypad-sides span { font-size: 12px; color: #c3d3e2; padding-right: 4px; }
-  .keypad-keys { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  /* 種類ごとのかたまり：左に数字、右に記号、下に文字。かたまりの間は広めにあける */
+  .keypad-keys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+  .key-group { display: grid; gap: 6px; }
+  .key-group-number { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .key-group-number .key:last-child { grid-column: 1 / -1; } /* 0 */
+  .key-group-symbol { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .key-group-symbol .key { grid-column: span 3; }
+  .key-group-symbol .key:nth-child(n + 7) { grid-column: span 2; } /* 最後の段（＝ ‖ ≔）だけ3つ並べる */
+  .key-group-letter { grid-column: 1 / -1; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
   .key {
     height: var(--key-h); padding: 0; border: 0; border-radius: 10px;
     background: var(--ink-700); color: var(--text-bright);
@@ -834,7 +841,6 @@ input[type="number"] { width: 72px; }
   .key[data-kind="number"] { background: var(--number-fill); color: var(--number-text); }
   .key[data-kind="symbol"] { background: var(--symbol-fill); color: var(--symbol-text); }
   .key[data-kind="letter"] { background: var(--letter-fill); color: var(--letter-text); }
-  .key-wide { grid-column: span 2; }
   .key-side { font-size: 13px; }
   .key-side.has-wall { background: #4a2230; }
   .key-side.has-oneway { background: #163c48; }
@@ -941,8 +947,10 @@ input[type="number"] { width: 72px; }
     </div>
     <!-- スマホの縦画面だけに出るキー。中身は buildKeypad() で作る -->
     <div class="phone-only phone-strip">
-      <div id="phone-help"></div>
-      <button class="btn" id="phone-zoom" type="button"></button>
+      <button class="key" id="phone-zoom" type="button"></button>
+      <button class="key" id="key-fixed" type="button">固定する</button>
+      <button class="key" id="key-move" type="button">移動</button>
+      <button class="key" id="key-erase" type="button">消す</button>
     </div>
     <div class="phone-only keypad">
       <div class="keypad-sides" id="keypad-sides"><span>まわりの辺</span></div>
@@ -2717,27 +2725,32 @@ function buildKeypad() {
   }
 
   const keysEl = document.getElementById("keypad-keys");
-  const addKey = (label, kind, onClick) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = kind ? "key" : "key key-wide";
-    if (kind) b.dataset.kind = kind;
-    b.textContent = label;
-    b.addEventListener("click", onClick);
-    keysEl.appendChild(b);
-    return b;
-  };
   const tokenOf = { "×": "*", "÷": "/", "‖": "|", "≔": ":=" };
-  for (const label of "789+-()456×÷=‖123≔xyz0abcdfgh") {
-    const kind = /[0-9]/.test(label) ? "number" : LETTER_SET.has(label) ? "letter" : "symbol";
-    addKey(label, kind, () => typeAtCursor(tokenOf[label] || label));
+  const groups = [["number", "7894561230"], ["symbol", "+-×÷()=‖≔"], ["letter", "abcdxyzfgh"]];
+  for (const [kind, labels] of groups) {
+    const groupEl = document.createElement("div");
+    groupEl.className = `key-group key-group-${kind}`;
+    for (const label of labels) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "key";
+      b.dataset.kind = kind;
+      b.textContent = label;
+      b.addEventListener("click", () => typeAtCursor(tokenOf[label] || label));
+      groupEl.appendChild(b);
+    }
+    keysEl.appendChild(groupEl);
   }
-  addKey("固定する", null, () => { cancelPhoneMove(); toggleFixedAt(phoneCursor.x, phoneCursor.y); }).id = "key-fixed";
-  addKey("移動", null, () => {
+
+  document.getElementById("key-fixed").addEventListener("click", () => {
+    cancelPhoneMove();
+    toggleFixedAt(phoneCursor.x, phoneCursor.y);
+  });
+  document.getElementById("key-move").addEventListener("click", () => {
     if (moveSelected) clearMoveSelection();
     else selectForMove(phoneCursor.x, phoneCursor.y);
-  }).id = "key-move";
-  addKey("消す", null, eraseAtCursor);
+  });
+  document.getElementById("key-erase").addEventListener("click", eraseAtCursor);
 }
 
 function cancelPhoneMove() {
@@ -2781,14 +2794,12 @@ function renderPhoneUi(gridEl) {
 
   const token = state.cells[phoneCursor.y][phoneCursor.x];
   const occupied = isOccupiedCell(phoneCursor.x, phoneCursor.y);
-  document.getElementById("phone-help").textContent = moveSelected
-    ? "移動先のマスをタップ"
-    : `${phoneCursor.y + 1}行 ${phoneCursor.x + 1}列を選択中`;
   const fixedKey = document.getElementById("key-fixed");
   fixedKey.disabled = !occupied;
   fixedKey.textContent = occupied && token.endsWith("!") ? "固定を外す" : "固定する";
   const moveKey = document.getElementById("key-move");
   moveKey.disabled = !occupied;
+  moveKey.textContent = moveSelected ? "行き先は？" : "移動";
   moveKey.classList.toggle("active", !!moveSelected);
 
   const sideButtons = document.querySelectorAll("#keypad-sides .key-side");
