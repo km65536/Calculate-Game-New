@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Equation Blocks — 等式パズル</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <div id="app">
@@ -24,13 +24,25 @@
   </header>
 
   <main>
-    <!-- ステージ選択画面 -->
-    <section id="screen-select" class="screen">
-      <p class="lead">数字ブロックと記号ブロックを動かして、盤面上の<strong>すべての等式</strong>を成り立たせよう。</p>
-      <p id="level-progress" class="level-progress"></p>
-      <div id="level-list" class="level-list">
-        <p class="loading">ステージを読み込み中…</p>
+    <!-- カテゴリ選択画面（難易度：中級／上級） -->
+    <section id="screen-categories" class="screen">
+      <p class="lead">まずは難易度を選んでください。</p>
+      <div id="category-list" class="category-list">
+        <p class="loading">読み込み中…</p>
       </div>
+    </section>
+
+    <!-- カテゴリ別ステージ選択画面（例題＋パズル） -->
+    <section id="screen-category" class="screen" hidden>
+      <button id="btn-to-categories" class="btn btn-ghost btn-small" type="button">← 難易度選択</button>
+      <h2 id="category-title" class="category-title"></h2>
+      <p id="category-progress" class="level-progress"></p>
+
+      <h3 class="section-heading">例題</h3>
+      <div id="intro-list" class="intro-list"></div>
+
+      <h3 class="section-heading">パズル</h3>
+      <div id="puzzle-grid" class="puzzle-grid"></div>
     </section>
 
     <!-- ゲーム画面 -->
@@ -58,7 +70,7 @@
   <p class="footnote">クリックしてブロックを選び、光ったマスをクリックすると移動します。</p>
 </div>
 
-<script src="main.js"></script>
+<script src="/main.js"></script>
 
 <script type="module">
   // Import the functions you need from the SDKs you need

@@ -4,7 +4,7 @@
    Equation Blocks — main.js
    構成:
    1. 状態管理
-   2. データ読み込み（data/levels.json, data/*.json）
+   2. データ読み込み（data/{category}/meta.json, data/{category}/{intro,puzzle}/*.json）
    3. グリッド／到達可能マス探索（BFS）
    4. 数式判定ロジック
    5. 描画
@@ -15,7 +15,8 @@
 /* ---------------- 1. 状態管理 ---------------- */
 
 const state = {
-  levelsMeta: [],      // 各ステージファイルを読んで作った一覧 [{id, name, file, def}, ...]（loadLevelsMeta参照）
+  categories: {},       // { basic: meta, advanced: meta }（loadCategoryMetaで取得次第キャッシュ）
+  currentRef: null,     // { category, kind, id } 現在開いているパズルの参照
   level: null,          // 現在のレベル定義（読み込み直後の生データ）
   width: 0,
   height: 0,
@@ -26,8 +27,10 @@ const state = {
   reachable: new Map(), // "x,y" -> {x,y}（現在ハイライト中のマス）
   history: [],          // {blockId, from:{x,y}, to:{x,y}, path:[{x,y}...]}
   animating: false,
-  cleared: new Set(),   // クリア済みレベルid（localStorageで復元）
+  cleared: new Set(),   // クリア済みパズルのキー（"category/kind/id"）。localStorageで復元。
 };
+
+const CATEGORY_KEYS = ["basic", "advanced"];
 
 const STORAGE_KEY = "equation-blocks-cleared";
 
@@ -48,7 +51,13 @@ function saveClearedToStorage() {
   }
 }
 
-/* ---------------- 2. データ読み込み ---------------- */
+/* ---------------- 2. データ読み込み ----------------
+   /data/{category}/meta.json          … カテゴリの表示名・例題一覧・通常パズル数
+   /data/{category}/intro/{id}.json    … 例題1問分のデータ
+   /data/{category}/puzzle/{id}.json   … 通常パズル1問分のデータ
+   通常パズルは大量に増える想定なので、meta.jsonには数(puzzleCount)だけ持たせ、
+   1問ごとのデータは実際に開く時までfetchしない（一覧表示のために全問先読みはしない）。
+*/
 
 async function fetchJSON(path) {
   const res = await fetch(path);
@@ -56,24 +65,22 @@ async function fetchJSON(path) {
   return res.json();
 }
 
-// levels.json は各ステージのファイルパスの一覧だけを持つ。
-// id・nameはステージ自身のファイル（data/levelN.json）に既に書いてあるので、
-// levels.json 側には重複して持たせない（片方だけ直して同期が崩れる事故を防ぐため）。
-async function loadLevelsMeta() {
-  const data = await fetchJSON("data/levels.json");
-  const files = data.levels;
-  state.levelsMeta = await Promise.all(
-    files.map(async (file) => {
-      const def = await fetchJSON(file);
-      // ついでにレベル本体もキャッシュしておき、実際に開く時の二重fetchを避ける
-      return { id: def.id, name: def.name, file, def };
-    })
-  );
+function puzzleKey(category, kind, id) {
+  return `${category}/${kind}/${id}`;
 }
 
-async function loadLevel(meta) {
-  // loadLevelsMetaの時点でキャッシュ済みならそれを使う（二重fetchを避ける）
-  const def = meta.def || (await fetchJSON(meta.file));
+async function loadCategoryMeta(category) {
+  if (state.categories[category]) return state.categories[category];
+  const meta = await fetchJSON(`/data/${category}/meta.json`);
+  state.categories[category] = meta;
+  return meta;
+}
+
+async function loadPuzzleDef(category, kind, id) {
+  return fetchJSON(`/data/${category}/${kind}/${id}.json`);
+}
+
+function loadLevel(def) {
   const level = levelFromGridDef(def);
   state.level = level;
   state.width = level.width;
@@ -731,10 +738,15 @@ function explainAssignmentFailure(run) {
 const els = {};
 function cacheEls() {
   els.header = document.getElementById("game-header-actions");
-  els.screenSelect = document.getElementById("screen-select");
+  els.screenCategories = document.getElementById("screen-categories");
+  els.screenCategory = document.getElementById("screen-category");
   els.screenGame = document.getElementById("screen-game");
-  els.levelList = document.getElementById("level-list");
-  els.levelProgress = document.getElementById("level-progress");
+  els.categoryList = document.getElementById("category-list");
+  els.btnToCategories = document.getElementById("btn-to-categories");
+  els.categoryTitle = document.getElementById("category-title");
+  els.categoryProgress = document.getElementById("category-progress");
+  els.introList = document.getElementById("intro-list");
+  els.puzzleGrid = document.getElementById("puzzle-grid");
   els.levelName = document.getElementById("current-level-name");
   els.levelHint = document.getElementById("level-hint");
   els.boardWrap = document.getElementById("board-wrap");
@@ -796,27 +808,93 @@ function cellPx(n) {
   return `calc(var(--cell-size) * ${n})`;
 }
 
-function renderLevelSelect() {
-  els.levelList.innerHTML = "";
-  const clearedCount = state.levelsMeta.filter((m) => state.cleared.has(m.id)).length;
-  if (els.levelProgress) {
-    const total = state.levelsMeta.length;
-    els.levelProgress.textContent = total ? `クリア状況：${clearedCount} / ${total}` : "";
-  }
-  state.levelsMeta.forEach((meta, idx) => {
-    const row = document.createElement("button");
-    row.type = "button";
-    row.className = "level-row";
-    const cleared = state.cleared.has(meta.id);
-    if (cleared) row.classList.add("is-cleared");
-    row.innerHTML = `
-      <span class="stage-num">${idx + 1}</span>
-      <span class="name">${escapeHTML(meta.name)}</span>
-      <span class="status">${cleared ? "✓ CLEAR" : ""}</span>
+const CATEGORY_DESC = {
+  basic: "数字ブロックと記号ブロックだけを使う問題です。",
+  advanced: "数字・記号に加えて、文字ブロック（変数）も使う問題です。",
+};
+
+// カテゴリ内の総問題数（例題＋通常パズル）とクリア済み数を数える
+function countCategoryProgress(category, meta) {
+  const introCount = meta.introCount || 0;
+  const puzzleCount = meta.puzzleCount || 0;
+  const total = introCount + puzzleCount;
+  let cleared = 0;
+  for (let i = 1; i <= introCount; i++) if (state.cleared.has(puzzleKey(category, "intro", String(i)))) cleared++;
+  for (let i = 1; i <= puzzleCount; i++) if (state.cleared.has(puzzleKey(category, "puzzle", String(i)))) cleared++;
+  return { cleared, total };
+}
+
+function renderCategoriesList() {
+  els.categoryList.innerHTML = "";
+  for (const category of CATEGORY_KEYS) {
+    const meta = state.categories[category];
+    if (!meta) continue;
+    const { cleared, total } = countCategoryProgress(category, meta);
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "category-card";
+    card.innerHTML = `
+      <span class="category-card-name">${escapeHTML(meta.name)}</span>
+      <span class="category-card-desc">${escapeHTML(CATEGORY_DESC[category] || "")}</span>
+      <span class="category-card-progress">クリア状況：${cleared} / ${total}</span>
     `;
-    row.addEventListener("click", () => openLevel(meta));
-    els.levelList.appendChild(row);
-  });
+    card.addEventListener("click", () => showCategoryScreen(category));
+    els.categoryList.appendChild(card);
+  }
+}
+
+async function renderCategoryScreenContent(category, meta) {
+  els.categoryTitle.textContent = meta.name;
+  const { cleared, total } = countCategoryProgress(category, meta);
+  els.categoryProgress.textContent = total ? `クリア状況：${cleared} / ${total}` : "";
+
+  // 例題一覧：タイトルが分かるカード表示にするため、実ファイルを読んでnameを取得する。
+  // 例題は数が少ない想定（大量に増えるのは通常パズルの方）なので、
+  // ここで introCount 件まとめて読み込んでも問題ない。
+  els.introList.innerHTML = "";
+  const introCount = meta.introCount || 0;
+  if (introCount === 0) {
+    els.introList.innerHTML = '<p class="loading">例題はまだありません。</p>';
+  } else {
+    const introIds = Array.from({ length: introCount }, (_, i) => String(i + 1));
+    const introDefs = await Promise.all(introIds.map((id) => loadPuzzleDef(category, "intro", id)));
+    introIds.forEach((id, idx) => {
+      const def = introDefs[idx];
+      const key = puzzleKey(category, "intro", id);
+      const isCleared = state.cleared.has(key);
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "level-row";
+      if (isCleared) row.classList.add("is-cleared");
+      row.innerHTML = `
+        <span class="stage-num">${idx + 1}</span>
+        <span class="name">${escapeHTML(def.name || `例題${id}`)}</span>
+        <span class="status">${isCleared ? "✓ CLEAR" : ""}</span>
+      `;
+      row.addEventListener("click", () => openPuzzle(category, "intro", id));
+      els.introList.appendChild(row);
+    });
+  }
+
+  // 通常パズル：番号だけのシンプルな正方形ボタンを、puzzleCountから自動生成する
+  // （問題数が増えても1問ずつ列挙しない。中身は開くまで読み込まない。UIはレスポンシブなグリッドで自動折り返し）
+  els.puzzleGrid.innerHTML = "";
+  const puzzleCount = meta.puzzleCount || 0;
+  if (puzzleCount === 0) {
+    els.puzzleGrid.innerHTML = '<p class="loading">パズルはまだありません。</p>';
+  }
+  for (let i = 1; i <= puzzleCount; i++) {
+    const id = String(i);
+    const key = puzzleKey(category, "puzzle", id);
+    const isCleared = state.cleared.has(key);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "puzzle-num-btn";
+    if (isCleared) btn.classList.add("is-cleared");
+    btn.textContent = String(i);
+    btn.addEventListener("click", () => openPuzzle(category, "puzzle", id));
+    els.puzzleGrid.appendChild(btn);
+  }
 }
 
 function escapeHTML(str) {
@@ -1369,23 +1447,104 @@ async function undo() {
 }
 
 function resetLevel() {
-  if (state.animating) return;
-  const meta = state.levelsMeta.find((m) => m.id === state.level.id);
-  openLevel(meta, true);
+  if (state.animating || !state.currentRef) return;
+  const { category, kind, id } = state.currentRef;
+  openPuzzle(category, kind, id, true);
 }
 
 /* ---------------- 7. 画面遷移・初期化 ---------------- */
 
 function showScreen(name) {
-  const isGame = name === "game";
-  els.screenSelect.hidden = isGame;
-  els.screenGame.hidden = !isGame;
-  els.header.hidden = !isGame;
+  els.screenCategories.hidden = name !== "categories";
+  els.screenCategory.hidden = name !== "category";
+  els.screenGame.hidden = name !== "game";
+  els.header.hidden = name !== "game";
 }
 
-async function openLevel(meta, skipOverlay) {
-  await loadLevel(meta);
-  els.levelName.textContent = meta.name;
+// URLを書き換える（ページの再読み込みはしない）。既に同じURLならそのままにする。
+function pushURL(url) {
+  if (window.location.pathname !== url) {
+    history.pushState({}, "", url);
+  }
+}
+
+function categoriesURL() {
+  return "/puzzle";
+}
+function categoryURL(category) {
+  return `/puzzle/${category}`;
+}
+function puzzleURL(category, kind, id) {
+  return `/puzzle/${category}/${kind}/${encodeURIComponent(id)}`;
+}
+
+// /puzzle 以下のパスを解析する。
+//   /puzzle                          -> {}
+//   /puzzle/{category}               -> { category }
+//   /puzzle/{category}/{kind}/{id}   -> { category, kind, id }
+function parsePuzzlePath() {
+  const path = window.location.pathname;
+  let m = path.match(/^\/puzzle\/(basic|advanced)\/(intro|puzzle)\/([^/]+)\/?$/);
+  if (m) return { category: m[1], kind: m[2], id: decodeURIComponent(m[3]) };
+  m = path.match(/^\/puzzle\/(basic|advanced)\/?$/);
+  if (m) return { category: m[1] };
+  return {};
+}
+
+async function showCategoriesScreen() {
+  pushURL(categoriesURL());
+  showScreen("categories");
+  els.categoryList.innerHTML = '<p class="loading">読み込み中…</p>';
+  try {
+    await Promise.all(CATEGORY_KEYS.map((c) => loadCategoryMeta(c)));
+    renderCategoriesList();
+  } catch (e) {
+    els.categoryList.innerHTML =
+      '<p class="loading">カテゴリを読み込めませんでした。ローカルサーバー経由（例: python -m http.server）で開いているか確認してください。</p>';
+    console.error(e);
+  }
+}
+
+async function showCategoryScreen(category) {
+  pushURL(categoryURL(category));
+  showScreen("category");
+  els.introList.innerHTML = '<p class="loading">読み込み中…</p>';
+  els.puzzleGrid.innerHTML = "";
+  try {
+    const meta = await loadCategoryMeta(category);
+    await renderCategoryScreenContent(category, meta);
+  } catch (e) {
+    els.introList.innerHTML = '<p class="loading">ステージデータを読み込めませんでした。</p>';
+    console.error(e);
+  }
+}
+
+// 現在開いているパズルが属するカテゴリのステージ選択画面へ戻る
+function goToCategorySelect() {
+  if (state.currentRef) {
+    showCategoryScreen(state.currentRef.category);
+  } else {
+    showCategoriesScreen();
+  }
+}
+
+async function openPuzzle(category, kind, id, skipOverlay) {
+  let def;
+  try {
+    // meta.json（次のステージ判定や進捗表示に使う）も、まだ無ければ一緒に読み込んでおく。
+    // URLを直接開いた場合はカテゴリ選択画面を経由しないため、ここで保証しないと
+    // クリア時のnext判定（showClear）でmetaが無くて落ちてしまう。
+    [def] = await Promise.all([loadPuzzleDef(category, kind, id), loadCategoryMeta(category)]);
+  } catch (e) {
+    console.error(e);
+    alert("このパズルを読み込めませんでした。");
+    await showCategoryScreen(category);
+    return;
+  }
+  state.currentRef = { category, kind, id };
+  loadLevel(def);
+  pushURL(puzzleURL(category, kind, id));
+  els.levelName.textContent = def.name || `${category === "basic" ? "中級" : "上級"} ${kind === "intro" ? "例題" : "パズル"}${id}`;
   els.levelHint.textContent = state.level.hint || "";
   els.btnUndo.disabled = true;
   if (!skipOverlay) els.clearOverlay.hidden = true;
@@ -1397,12 +1556,16 @@ async function openLevel(meta, skipOverlay) {
 }
 
 function showClear() {
-  state.cleared.add(state.level.id);
+  const { category, kind, id } = state.currentRef;
+  state.cleared.add(puzzleKey(category, kind, id));
   saveClearedToStorage();
   renderClearPreview();
   els.clearOverlay.hidden = false;
-  const idx = state.levelsMeta.findIndex((m) => m.id === state.level.id);
-  const hasNext = idx >= 0 && idx < state.levelsMeta.length - 1;
+
+  const meta = state.categories[category];
+  const maxNum = kind === "intro" ? meta.introCount || 0 : meta.puzzleCount || 0;
+  const currentNum = parseInt(id, 10);
+  const hasNext = Number.isFinite(currentNum) && currentNum < maxNum;
   els.btnNext.hidden = !hasNext;
   // 次のステージが無い（最終ステージ）ときは「もう一度遊ぶ」だけが残るので、
   // 目立たないゴーストボタンのままだと押せるボタンがあることに気づきにくい。
@@ -1433,13 +1596,9 @@ function renderClearPreview() {
   renderEdges(container);
 }
 
-function goToSelect() {
-  showScreen("select");
-  renderLevelSelect();
-}
-
 function bindEvents() {
-  els.btnBack.addEventListener("click", goToSelect);
+  els.btnBack.addEventListener("click", goToCategorySelect);
+  els.btnToCategories.addEventListener("click", showCategoriesScreen);
   els.btnUndo.addEventListener("click", undo);
   els.btnReset.addEventListener("click", resetLevel);
   els.btnReplay.addEventListener("click", () => {
@@ -1447,14 +1606,15 @@ function bindEvents() {
     resetLevel();
   });
   els.btnNext.addEventListener("click", () => {
-    const idx = state.levelsMeta.findIndex((m) => m.id === state.level.id);
-    const next = state.levelsMeta[idx + 1];
+    if (!state.currentRef) return;
+    const { category, kind, id } = state.currentRef;
+    const nextId = String(parseInt(id, 10) + 1);
     els.clearOverlay.hidden = true;
-    if (next) openLevel(next);
+    openPuzzle(category, kind, nextId);
   });
   els.btnClearToSelect.addEventListener("click", () => {
     els.clearOverlay.hidden = true;
-    goToSelect();
+    goToCategorySelect();
   });
   els.board.addEventListener("click", () => {
     // 盤面の空白部分をクリックしたら選択解除
@@ -1468,6 +1628,24 @@ function bindEvents() {
       if (!els.screenGame.hidden) renderBoard();
     }, 120);
   });
+
+  // ブラウザの戻る・進むボタン：URLに合わせて、カテゴリ選択／ステージ選択／ゲーム画面を正しく切り替える
+  window.addEventListener("popstate", () => {
+    route();
+  });
+}
+
+// 現在のURL（window.location.pathname）に応じて、適切な画面を表示する。
+// 初期表示（init）とブラウザの戻る・進む（popstate）の両方から呼ばれる共通経路。
+async function route() {
+  const parsed = parsePuzzlePath();
+  if (parsed.category && parsed.kind && parsed.id) {
+    await openPuzzle(parsed.category, parsed.kind, parsed.id);
+  } else if (parsed.category) {
+    await showCategoryScreen(parsed.category);
+  } else {
+    await showCategoriesScreen();
+  }
 }
 
 async function init() {
@@ -1475,11 +1653,10 @@ async function init() {
   loadClearedFromStorage();
   bindEvents();
   try {
-    await loadLevelsMeta();
-    renderLevelSelect();
+    await route();
   } catch (e) {
-    els.levelList.innerHTML =
-      '<p class="loading">ステージデータを読み込めませんでした。ローカルサーバー経由（例: python -m http.server）で開いているか確認してください。</p>';
+    els.categoryList.innerHTML =
+      '<p class="loading">データを読み込めませんでした。ローカルサーバー経由（例: python -m http.server）で開いているか確認してください。</p>';
     console.error(e);
   }
 }
