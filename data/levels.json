@@ -1,44 +1,12 @@
 {
   "levels": [
-    {
-      "id": "level1",
-      "name": "ステージ1：はじめの一歩",
-      "file": "data/level1.json"
-    },
-    {
-      "id": "level2",
-      "name": "ステージ2：交わる数式",
-      "file": "data/level2.json"
-    },
-    {
-      "id": "level3",
-      "name": "ステージ3：括弧の力",
-      "file": "data/level3.json"
-    },
-    {
-      "id": "level4",
-      "name": "ステージ4：Make Ten",
-      "file": "data/level4.json"
-    },
-    {
-      "id": "level5",
-      "name": "ステージ5：Make Ten??",
-      "file": "data/level5.json"
-    },
-    {
-      "id": "level6",
-      "name": "ステージ6：Make Ten!!",
-      "file": "data/level6.json"
-    },
-    {
-      "id": "level7",
-      "name": "ステージ7：箱の中身",
-      "file": "data/level7.json"
-    },
-    {
-      "id": "level8",
-      "name": "ステージ8：代入ドミノ",
-      "file": "data/level8.json"
-    }
+    "data/level1.json",
+    "data/level2.json",
+    "data/level3.json",
+    "data/level4.json",
+    "data/level5.json",
+    "data/level6.json",
+    "data/level7.json",
+    "data/level8.json"
   ]
 }
