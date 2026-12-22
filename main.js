@@ -60,7 +60,8 @@ function saveClearedToStorage() {
 */
 
 async function fetchJSON(path) {
-  const res = await fetch(path);
+  // 問題を差し替えた後に、ブラウザに保存された古いファイルが使われないよう、毎回更新を確認する。
+  const res = await fetch(path, { cache: "no-cache" });
   if (!res.ok) throw new Error(`failed to load ${path}: ${res.status}`);
   return res.json();
 }
