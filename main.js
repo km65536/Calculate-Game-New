@@ -9,7 +9,8 @@
    4. 数式判定ロジック
    5. 描画
    6. 操作（選択・移動・アンドゥ）
-   7. 画面遷移・初期化
+   7. みんなの問題（プレイヤーが公開した問題。通信は community.js）
+   8. 画面遷移・初期化
    ========================================================= */
 
 /* ---------------- 1. 状態管理 ---------------- */
@@ -31,6 +32,9 @@ const state = {
 };
 
 const CATEGORY_KEYS = ["basic", "advanced"];
+
+// みんなの問題を指すカテゴリ名。currentRef は { category: "user", kind: "puzzle", id: 問題ID } になる
+const USER_CATEGORY = "user";
 
 const STORAGE_KEY = "equation-blocks-cleared";
 
@@ -78,6 +82,11 @@ async function loadCategoryMeta(category) {
 }
 
 async function loadPuzzleDef(category, kind, id) {
+  if (category === USER_CATEGORY) {
+    const puzzle = await Community.getPuzzle(id);
+    if (!puzzle) throw new Error(`puzzle not found: ${id}`);
+    return { ...Community.parseLevel(puzzle.level), id, name: puzzle.name, hint: puzzle.hint };
+  }
   return fetchJSON(`/data/${category}/${kind}/${id}.json`);
 }
 
@@ -741,6 +750,21 @@ function cacheEls() {
   els.header = document.getElementById("game-header-actions");
   els.screenCategories = document.getElementById("screen-categories");
   els.screenCategory = document.getElementById("screen-category");
+  els.screenCommunity = document.getElementById("screen-community");
+  els.btnCommunityBack = document.getElementById("btn-community-back");
+  els.myPuzzles = document.getElementById("my-puzzles");
+  els.myList = document.getElementById("my-list");
+  els.communityList = document.getElementById("community-list");
+  els.btnCommunityMore = document.getElementById("btn-community-more");
+  els.communityBar = document.getElementById("community-bar");
+  els.communityAuthor = document.getElementById("community-author");
+  els.btnDeletePuzzle = document.getElementById("btn-delete-puzzle");
+  els.btnReport = document.getElementById("btn-report");
+  els.reportDialog = document.getElementById("report-dialog");
+  els.reportReason = document.getElementById("report-reason");
+  els.reportMessage = document.getElementById("report-message");
+  els.btnReportCancel = document.getElementById("btn-report-cancel");
+  els.btnReportSend = document.getElementById("btn-report-send");
   els.screenGame = document.getElementById("screen-game");
   els.categoryList = document.getElementById("category-list");
   els.btnToCategories = document.getElementById("btn-to-categories");
@@ -842,6 +866,16 @@ function renderCategoriesList() {
     card.addEventListener("click", () => showCategoryScreen(category));
     els.categoryList.appendChild(card);
   }
+
+  const userCard = document.createElement("button");
+  userCard.type = "button";
+  userCard.className = "category-card";
+  userCard.innerHTML = `
+    <span class="category-card-name">みんなの問題</span>
+    <span class="category-card-desc">プレイヤーが作って公開した問題です。</span>
+  `;
+  userCard.addEventListener("click", showCommunityScreen);
+  els.categoryList.appendChild(userCard);
 }
 
 async function renderCategoryScreenContent(category, meta) {
@@ -1453,11 +1487,149 @@ function resetLevel() {
   openPuzzle(category, kind, id, true);
 }
 
-/* ---------------- 7. 画面遷移・初期化 ---------------- */
+/* ---------------- 7. みんなの問題 ---------------- */
+
+let communityCursor = null; // 「もっと見る」で続きを読む位置
+let communityLoad = 0;      // 画面を開き直した時に、前の読み込みの結果を捨てるための番号
+
+function renderCommunityRow(puzzle) {
+  const isCleared = state.cleared.has(puzzleKey(USER_CATEGORY, "puzzle", puzzle.id));
+  const row = document.createElement("button");
+  row.type = "button";
+  row.className = "level-row";
+  if (isCleared) row.classList.add("is-cleared");
+  const advanced = puzzle.category === "advanced";
+  row.innerHTML = `
+    <span class="puzzle-tag${advanced ? " advanced" : ""}">${advanced ? "上級" : "中級"}</span>
+    <span class="name">${escapeHTML(puzzle.name)}</span>
+    <span class="author">${escapeHTML(puzzle.authorName)}</span>
+    <span class="status">${isCleared ? "✓ CLEAR" : ""}</span>
+  `;
+  row.addEventListener("click", () => openPuzzle(USER_CATEGORY, "puzzle", puzzle.id));
+  return row;
+}
+
+async function showCommunityScreen() {
+  pushURL(categoryURL(USER_CATEGORY));
+  showScreen("community");
+  const load = ++communityLoad;
+  communityCursor = null;
+  els.myPuzzles.hidden = true;
+  els.btnCommunityMore.hidden = true;
+  els.communityList.innerHTML = '<p class="loading">読み込み中…</p>';
+
+  // 自分の問題は、ログインしている時だけ後から足す。失敗しても一覧はそのまま見られる
+  Community.listMyPuzzles().then((mine) => {
+    if (load !== communityLoad || !mine.length) return;
+    els.myList.replaceChildren(...mine.map(renderCommunityRow));
+    els.myPuzzles.hidden = false;
+  }).catch((e) => console.error(e));
+
+  try {
+    const page = await Community.listPuzzles(null);
+    if (load !== communityLoad) return;
+    communityCursor = page.cursor;
+    els.communityList.replaceChildren(...page.puzzles.map(renderCommunityRow));
+    if (!page.puzzles.length) {
+      els.communityList.innerHTML = '<p class="loading">まだ問題がありません。最初の1問を作ってみませんか？</p>';
+    }
+    els.btnCommunityMore.hidden = !communityCursor;
+  } catch (e) {
+    console.error(e);
+    if (load === communityLoad) {
+      els.communityList.innerHTML = '<p class="loading">問題を読み込めませんでした。少し待ってから開き直してください。</p>';
+    }
+  }
+}
+
+async function loadMoreCommunity() {
+  const load = communityLoad;
+  els.btnCommunityMore.disabled = true;
+  try {
+    const page = await Community.listPuzzles(communityCursor);
+    if (load !== communityLoad) return;
+    communityCursor = page.cursor;
+    els.communityList.append(...page.puzzles.map(renderCommunityRow));
+    els.btnCommunityMore.hidden = !communityCursor;
+  } catch (e) {
+    console.error(e);
+    alert(Community.errorText(e));
+  } finally {
+    els.btnCommunityMore.disabled = false;
+  }
+}
+
+// ゲーム画面の作者名・「公開をやめる」・「通報」。みんなの問題を開いている時だけ出す
+async function renderCommunityBar() {
+  const { category, id } = state.currentRef;
+  els.communityBar.hidden = category !== USER_CATEGORY;
+  if (category !== USER_CATEGORY) return;
+  els.btnDeletePuzzle.hidden = true;
+  const isCurrent = () => state.currentRef.category === USER_CATEGORY && state.currentRef.id === id;
+  try {
+    const puzzle = await Community.getPuzzle(id);
+    if (!isCurrent()) return;
+    els.communityAuthor.textContent = `作者：${puzzle.authorName}`;
+    const user = await Community.currentUser();
+    const canDelete = !!user && (user.uid === puzzle.authorUid || (await Community.isAdmin()));
+    if (isCurrent()) els.btnDeletePuzzle.hidden = !canDelete;
+  } catch (e) {
+    console.error(e); // ログイン状態が分からなくても、遊ぶことはできる
+  }
+}
+
+async function deleteCurrentPuzzle() {
+  if (!confirm("この問題の公開をやめて、削除します。元に戻せません。よろしいですか？")) return;
+  els.btnDeletePuzzle.disabled = true;
+  try {
+    await Community.removePuzzle(state.currentRef.id);
+    await showCommunityScreen();
+  } catch (e) {
+    console.error(e);
+    alert(Community.errorText(e));
+  } finally {
+    els.btnDeletePuzzle.disabled = false;
+  }
+}
+
+async function openReportDialog() {
+  els.reportReason.value = "";
+  els.reportMessage.textContent = "";
+  els.btnReportSend.disabled = true;
+  els.reportDialog.showModal();
+  try {
+    await Community.currentUser(); // 先に読み込んでおかないと、ログイン画面がブラウザに止められる
+    els.btnReportSend.disabled = false;
+  } catch (e) {
+    console.error(e);
+    els.reportMessage.textContent = Community.errorText(e);
+  }
+}
+
+async function sendReport() {
+  const { id } = state.currentRef;
+  els.btnReportSend.disabled = true;
+  els.reportMessage.textContent = "";
+  try {
+    if (!(await Community.currentUser())) await Community.signIn();
+    await Community.report(id, els.reportReason.value.trim());
+    els.reportMessage.textContent = "通報を受け付けました。ありがとうございます。";
+  } catch (e) {
+    console.error(e);
+    // 同じ問題を2回通報すると上書きになり、ルールで断られる
+    els.reportMessage.textContent = e.code === "permission-denied"
+      ? "この問題は、すでに通報済みか、削除されています。"
+      : Community.errorText(e);
+    els.btnReportSend.disabled = false;
+  }
+}
+
+/* ---------------- 8. 画面遷移・初期化 ---------------- */
 
 function showScreen(name) {
   els.screenCategories.hidden = name !== "categories";
   els.screenCategory.hidden = name !== "category";
+  els.screenCommunity.hidden = name !== "community";
   els.screenGame.hidden = name !== "game";
   els.header.hidden = name !== "game";
 }
@@ -1476,6 +1648,7 @@ function categoryURL(category) {
   return `/puzzle/${category}`;
 }
 function puzzleURL(category, kind, id) {
+  if (category === USER_CATEGORY) return `/puzzle/${USER_CATEGORY}/${encodeURIComponent(id)}`;
   return `/puzzle/${category}/${kind}/${encodeURIComponent(id)}`;
 }
 
@@ -1483,11 +1656,15 @@ function puzzleURL(category, kind, id) {
 //   /puzzle                          -> {}
 //   /puzzle/{category}               -> { category }
 //   /puzzle/{category}/{kind}/{id}   -> { category, kind, id }
+//   /puzzle/user                     -> { category: "user" }（みんなの問題）
+//   /puzzle/user/{id}                -> { category: "user", kind: "puzzle", id }
 function parsePuzzlePath() {
   const path = window.location.pathname;
   let m = path.match(/^\/puzzle\/(basic|advanced)\/(intro|puzzle)\/([^/]+)\/?$/);
   if (m) return { category: m[1], kind: m[2], id: decodeURIComponent(m[3]) };
-  m = path.match(/^\/puzzle\/(basic|advanced)\/?$/);
+  m = path.match(/^\/puzzle\/user\/([^/]+)\/?$/);
+  if (m) return { category: USER_CATEGORY, kind: "puzzle", id: decodeURIComponent(m[1]) };
+  m = path.match(/^\/puzzle\/(basic|advanced|user)\/?$/);
   if (m) return { category: m[1] };
   return {};
 }
@@ -1507,6 +1684,7 @@ async function showCategoriesScreen() {
 }
 
 async function showCategoryScreen(category) {
+  if (category === USER_CATEGORY) return showCommunityScreen();
   pushURL(categoryURL(category));
   showScreen("category");
   els.introList.innerHTML = '<p class="loading">読み込み中…</p>';
@@ -1535,7 +1713,10 @@ async function openPuzzle(category, kind, id, skipOverlay) {
     // meta.json（次のステージ判定や進捗表示に使う）も、まだ無ければ一緒に読み込んでおく。
     // URLを直接開いた場合はカテゴリ選択画面を経由しないため、ここで保証しないと
     // クリア時のnext判定（showClear）でmetaが無くて落ちてしまう。
-    [def] = await Promise.all([loadPuzzleDef(category, kind, id), loadCategoryMeta(category)]);
+    [def] = await Promise.all([
+      loadPuzzleDef(category, kind, id),
+      category === USER_CATEGORY ? null : loadCategoryMeta(category),
+    ]);
   } catch (e) {
     console.error(e);
     alert("このパズルを読み込めませんでした。");
@@ -1547,6 +1728,7 @@ async function openPuzzle(category, kind, id, skipOverlay) {
   pushURL(puzzleURL(category, kind, id));
   els.levelName.textContent = def.name || `${category === "basic" ? "中級" : "上級"} ${kind === "intro" ? "例題" : "パズル"}${id}`;
   els.levelHint.textContent = state.level.hint || "";
+  renderCommunityBar();
   els.btnUndo.disabled = true;
   if (!skipOverlay) els.clearOverlay.hidden = true;
   showScreen("game");
@@ -1564,7 +1746,7 @@ function showClear() {
   els.clearOverlay.hidden = false;
 
   const meta = state.categories[category];
-  const maxNum = kind === "intro" ? meta.introCount || 0 : meta.puzzleCount || 0;
+  const maxNum = !meta ? 0 : kind === "intro" ? meta.introCount || 0 : meta.puzzleCount || 0;
   const currentNum = parseInt(id, 10);
   const hasNext = Number.isFinite(currentNum) && currentNum < maxNum;
   els.btnNext.hidden = !hasNext;
@@ -1600,6 +1782,12 @@ function renderClearPreview() {
 function bindEvents() {
   els.btnBack.addEventListener("click", goToCategorySelect);
   els.btnToCategories.addEventListener("click", showCategoriesScreen);
+  els.btnCommunityBack.addEventListener("click", showCategoriesScreen);
+  els.btnCommunityMore.addEventListener("click", loadMoreCommunity);
+  els.btnDeletePuzzle.addEventListener("click", deleteCurrentPuzzle);
+  els.btnReport.addEventListener("click", openReportDialog);
+  els.btnReportSend.addEventListener("click", sendReport);
+  els.btnReportCancel.addEventListener("click", () => els.reportDialog.close());
   els.btnUndo.addEventListener("click", undo);
   els.btnReset.addEventListener("click", resetLevel);
   els.btnReplay.addEventListener("click", () => {

@@ -1,4 +1,7 @@
 {
+  "firestore": {
+    "rules": "firestore.rules"
+  },
   "hosting": {
     "public": ".",
     "ignore": [
@@ -6,7 +9,7 @@
       "**/.*",
       "**/.*/**",
       "**/node_modules/**",
-      "editor.html",
+      "firestore.rules",
       "generate_assets.py",
       "assets_source/**",
       "tools/**",
@@ -20,6 +23,10 @@
       }
     ],
     "rewrites": [
+      {
+        "source": "/edit",
+        "destination": "/editor.html"
+      },
       {
         "source": "/puzzle",
         "destination": "/index.html"

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Equation Blocks — マップエディタ</title>
+<title>Equation Blocks — 問題を作る</title>
 <style>
 :root {
   --ink-950: #0b1420;
@@ -628,6 +628,35 @@ input[type="number"] { width: 72px; }
 .status-ok { background: rgba(127, 216, 164, 0.12); border: 1px solid rgba(127, 216, 164, 0.35); color: var(--success); }
 .status-warn { background: rgba(224, 85, 75, 0.12); border: 1px solid rgba(224, 85, 75, 0.35); color: #ff9a90; }
 
+/* /edit で開いた時（プレイヤー向け）は、制作者用のJSON欄などを出さない */
+.player-mode .dev-only { display: none; }
+body:not(.player-mode) .player-only { display: none; }
+a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+header.top .btn { margin-left: auto; }
+.publish-text { margin: 0 0 12px; font-size: 13px; line-height: 1.7; color: var(--text-dim); }
+
+/* ---- 公開の画面 ---- */
+.publish-dialog {
+  width: min(440px, calc(100vw - 24px));
+  border: 1px solid var(--accent-soft);
+  border-radius: 16px;
+  padding: 22px;
+  background: var(--ink-900);
+  color: var(--text-bright);
+}
+.publish-dialog::backdrop { background: rgba(4, 8, 14, 0.78); }
+.publish-dialog h2 { margin: 0 0 8px; font-size: 18px; }
+.publish-dialog label.field { font-size: 13px; }
+.publish-dialog input[type="text"], .publish-dialog textarea {
+  font-family: inherit;
+  font-size: 16px; /* 16px未満だとiPhoneで入力時に画面が拡大される */
+}
+.publish-dialog .btn { min-height: 44px; font-size: 14px; }
+.publish-dialog .btn:disabled { opacity: 0.4; }
+.publish-message { margin: 0 0 10px; min-height: 1.6em; font-size: 13px; line-height: 1.6; color: var(--accent-strong); }
+.publish-account { margin: 12px 0 0; text-align: center; }
+.link-btn { border: 0; background: none; color: var(--text-dim); font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
+
 .footnote { text-align: center; color: var(--text-dim); font-size: 12px; opacity: 0.75; }
 
 /* ---- お試しプレイ：別ウィンドウ風のモーダル ---- */
@@ -886,7 +915,8 @@ input[type="number"] { width: 72px; }
 <div id="app">
   <header class="top">
     <div class="brand-glyph">=</div>
-    <h1>EQUATION BLOCKS <span>— マップエディタ</span></h1>
+    <h1>EQUATION BLOCKS <span>— 問題を作る</span></h1>
+    <a class="btn player-only" href="/puzzle/user">みんなの問題へ</a>
   </header>
 
   <!-- スマホの縦画面だけに出る見出し -->
@@ -897,7 +927,7 @@ input[type="number"] { width: 72px; }
     </div>
     <button class="phone-icon-btn" id="phone-undo" type="button" aria-label="元に戻す"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5 4 9l4 4"/><path d="M4 9h10a5 5 0 0 1 0 10h-3"/></svg></button>
     <button class="phone-icon-btn" id="phone-redo" type="button" aria-label="やり直す"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 5 4 4-4 4"/><path d="M20 9H10a5 5 0 0 0 0 10h3"/></svg></button>
-    <button class="phone-icon-btn" id="phone-more" type="button" aria-label="ステージ情報・JSON"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path stroke-width="3" d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
+    <button class="phone-icon-btn" id="phone-more" type="button" aria-label="題名・公開など"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path stroke-width="3" d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
     <button class="btn btn-primary phone-play" id="phone-play" type="button">▶ 試す</button>
   </div>
 
@@ -905,6 +935,7 @@ input[type="number"] { width: 72px; }
   <div class="panel panel-board">
     <h2>
       盤面プレビュー（クリックで編集）
+      <button class="btn js-publish" type="button" style="float:right; margin:-4px 0 0 8px;">公開する</button>
       <button class="btn btn-primary" id="btn-play" style="float:right; margin-top:-4px;">▶ お試しプレイ</button>
     </h2>
     <div class="board-row">
@@ -962,7 +993,7 @@ input[type="number"] { width: 72px; }
   <!-- ===== 下：ステージ情報・JSON をコンパクトに ===== -->
   <div class="layout-secondary">
     <div class="phone-only"><div class="phone-sheet-header">
-      ステージ情報・JSON
+      題名・公開など
       <button class="btn btn-primary" id="phone-sheet-close" type="button">閉じる</button>
     </div></div>
     <div class="phone-only"><div class="panel">
@@ -972,16 +1003,25 @@ input[type="number"] { width: 72px; }
     <div class="panel">
       <h2>ステージ情報</h2>
       <label class="field">
-        <span class="lbl">name</span>
+        <span class="lbl">題名</span>
         <input type="text" id="meta-name" value="新しいステージ">
       </label>
       <label class="field">
-        <span class="lbl">hint（ゲーム内に出るヒント文。答えの式そのものは書かないこと！）</span>
+        <span class="lbl">ヒント（ゲーム内に出ます。答えの式そのものは書かないこと！）</span>
         <textarea id="meta-hint" rows="2">ここにヒント文を書く（答えの式そのものは書かないこと！）</textarea>
       </label>
     </div>
 
     <div class="panel">
+      <h2>公開</h2>
+      <p class="publish-text">「お試しプレイ」で自分でクリアすると、「みんなの問題」に公開できます。</p>
+      <div class="btn-row">
+        <button class="btn btn-primary js-publish" type="button">公開する</button>
+        <a class="btn player-only" href="/puzzle/user">みんなの問題へ</a>
+      </div>
+    </div>
+
+    <div class="panel dev-only">
       <h2>JSON（tools/puzzle_dropper.py にドラッグすれば data/ に自動配置されます）</h2>
       <textarea id="json-output" rows="10" spellcheck="false"></textarea>
       <div class="btn-row" style="margin-top:10px;">
@@ -992,7 +1032,7 @@ input[type="number"] { width: 72px; }
     </div>
   </div>
 
-  <p class="footnote">
+  <p class="footnote dev-only">
     書き出したJSONを <code>tools/puzzle_dropper.py</code> に渡すと、<code>data/{basic,advanced}/{intro,puzzle}/</code> に次の番号で配置されます。
   </p>
 </div>
@@ -1021,12 +1061,52 @@ input[type="number"] { width: 72px; }
         <div id="play-clear-preview" class="clear-preview" aria-hidden="true"></div>
         <div class="clear-actions">
           <button id="btn-play-clear-replay" class="btn btn-primary" type="button">もう一度遊ぶ</button>
+          <button class="btn js-publish" type="button">公開する</button>
+          <button class="btn" id="btn-play-clear-close" type="button">編集に戻る</button>
         </div>
       </div>
     </div>
   </div>
 </div>
 
+<!-- 公開の画面。今どの段階か（未クリア・入力・公開済み）で、中の3つを出し分ける -->
+<dialog id="publish-dialog" class="publish-dialog">
+  <div id="publish-blocked">
+    <h2>まだ公開できません</h2>
+    <p class="publish-text" id="publish-blocked-text"></p>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="publish-try" type="button">▶ お試しプレイ</button>
+      <button class="btn js-publish-close" type="button">閉じる</button>
+    </div>
+  </div>
+
+  <form id="publish-form">
+    <h2>みんなの問題に公開</h2>
+    <p class="publish-text">公開すると誰でも遊べます。題名・ヒント・作者名に、本名や連絡先は書かないでください。</p>
+    <label class="field"><span class="lbl">題名（40文字まで）</span><input type="text" id="publish-name" maxlength="40" required></label>
+    <label class="field"><span class="lbl">ヒント（なくてもかまいません）</span><textarea id="publish-hint" rows="2" maxlength="200"></textarea></label>
+    <label class="field"><span class="lbl">作者名（20文字まで。ニックネームでかまいません）</span><input type="text" id="publish-author" maxlength="20" required></label>
+    <p class="publish-message" id="publish-message" role="status"></p>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="publish-submit" type="submit"></button>
+      <button class="btn js-publish-close" type="button">やめる</button>
+    </div>
+    <p class="publish-account" id="publish-account" hidden><button class="link-btn" id="publish-signout" type="button">ログアウト</button></p>
+  </form>
+
+  <div id="publish-done">
+    <h2>公開しました！</h2>
+    <p class="publish-text">このURLを送ると、友だちもすぐに遊べます。</p>
+    <label class="field"><input type="text" id="publish-url" readonly aria-label="問題のURL"></label>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="publish-copy" type="button">URLをコピー</button>
+      <a class="btn" id="publish-open">公開した問題を見る</a>
+      <button class="btn js-publish-close" type="button">閉じる</button>
+    </div>
+  </div>
+</dialog>
+
+<script src="community.js"></script>
 <script>
 "use strict";
 
@@ -2034,6 +2114,7 @@ function updatePlayBanner() {
   const overlay = document.getElementById("play-clear-overlay");
   const result = checkWin(playState.width, playState.height, playState.grid, playState.blocksById, state.edgesV, state.edgesH);
   if (result.hasEquals && result.win) {
+    clearedBoard = snapshotBoard();
     renderPlayClearPreview();
     overlay.hidden = false;
   } else {
@@ -2455,6 +2536,7 @@ function formatLevelJSON(level) {
 }
 
 function updateJsonOutput() {
+  saveDraft();
   document.getElementById("phone-name").textContent = document.getElementById("meta-name").value.trim() || "ステージ";
   const ta = document.getElementById("json-output");
   if (document.activeElement === ta) return; // 手で編集中は上書きしない
@@ -2511,15 +2593,18 @@ function updateStatus() {
 }
 
 function applyJsonToGrid() {
-  if (playState) exitPlayMode(); // プレイ中にJSONを読み込むと状態が壊れるので、まず編集モードに戻す
-  const ta = document.getElementById("json-output");
   let data;
   try {
-    data = JSON.parse(ta.value);
+    data = JSON.parse(document.getElementById("json-output").value);
   } catch (e) {
     alert("JSONの読み込みに失敗しました: " + e.message);
     return;
   }
+  loadLevelObject(data);
+}
+
+function loadLevelObject(data) {
+  if (playState) exitPlayMode(); // プレイ中に読み込むと状態が壊れるので、まず編集モードに戻す
   if (!Array.isArray(data.grid) || data.grid.length === 0) {
     alert('"grid" が見つからないか空です。');
     return;
@@ -2559,8 +2644,171 @@ function applyJsonToGrid() {
   renderGrid();
 }
 
+/* ---- 作りかけの自動保存（プレイヤー向けの /edit だけ） ---- */
+const PLAYER_MODE = !location.pathname.endsWith("/editor.html");
+const DRAFT_KEY = "equation-blocks-draft";
+let draftReady = false; // 前回の続きを読み込む前に、空の盤面で上書きしないため
+
+function saveDraft() {
+  if (!PLAYER_MODE || !draftReady) return;
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...buildLevelObject(), name: document.getElementById("meta-name").value }));
+  } catch (e) {
+    /* 保存できなくても編集は続けられる */
+  }
+}
+
+function restoreDraft() {
+  try {
+    const draft = JSON.parse(localStorage.getItem(DRAFT_KEY));
+    if (draft) loadLevelObject(draft);
+  } catch (e) {
+    console.error(e); // 壊れた下書きは使わず、空の盤面から始める
+  }
+  draftReady = true;
+}
+
+/* ---- 公開 ---- */
+const AUTHOR_KEY = "equation-blocks-author";
+let clearedBoard = null; // お試しプレイで最後にクリアした盤面（snapshotBoard の文字列）
+
+// 公開できない理由。公開できる時は null
+function publishBlocker() {
+  const { blocksById, grid, unknown } = buildBlocksFromCells();
+  if (unknown > 0) return "認識できないマスがあります。盤面を確認してください。";
+  const result = checkWin(state.width, state.height, grid, blocksById, state.edgesV, state.edgesH);
+  if (!result.hasEquals) return "＝（または‖）のブロックを1つ以上置いてください。";
+  if (result.win) return "最初からクリア済みの配置になっています。ブロックを動かして、未クリアの状態にしてください。";
+  if (clearedBoard !== snapshotBoard()) {
+    return "解けない問題が公開されないように、先に自分でクリアしてください。クリアした後に盤面を変えた時は、もう一度クリアが必要です。";
+  }
+  return null;
+}
+
+function showPublishStep(step) {
+  for (const name of ["blocked", "form", "done"]) {
+    document.getElementById(`publish-${name}`).hidden = name !== step;
+  }
+}
+
+function updatePublishAccount(user) {
+  document.getElementById("publish-submit").textContent = user ? "公開する" : "Googleでログインして公開";
+  document.getElementById("publish-account").hidden = !user;
+}
+
+async function openPublishDialog() {
+  const dialog = document.getElementById("publish-dialog");
+  const blocker = publishBlocker();
+  if (blocker) {
+    document.getElementById("publish-blocked-text").textContent = blocker;
+    showPublishStep("blocked");
+    dialog.showModal();
+    return;
+  }
+  document.getElementById("publish-name").value = document.getElementById("meta-name").value.trim().slice(0, Community.LIMITS.name);
+  document.getElementById("publish-hint").value = document.getElementById("meta-hint").value.trim().slice(0, Community.LIMITS.hint);
+  try {
+    document.getElementById("publish-author").value = localStorage.getItem(AUTHOR_KEY) || "";
+  } catch (e) {
+    /* 前回の作者名が読めない時は、入力してもらう */
+  }
+  const message = document.getElementById("publish-message");
+  const submit = document.getElementById("publish-submit");
+  message.textContent = "";
+  submit.disabled = true;
+  updatePublishAccount(null);
+  showPublishStep("form");
+  dialog.showModal();
+  try {
+    // 先に読み込んでおかないと、ボタンを押した時にログイン画面がブラウザに止められる
+    updatePublishAccount(await Community.currentUser());
+    submit.disabled = false;
+  } catch (e) {
+    console.error(e);
+    message.textContent = Community.errorText(e);
+  }
+}
+
+async function submitPublish() {
+  const message = document.getElementById("publish-message");
+  const submit = document.getElementById("publish-submit");
+  const name = document.getElementById("publish-name").value.trim();
+  const hint = document.getElementById("publish-hint").value.trim();
+  const authorName = document.getElementById("publish-author").value.trim();
+  if (!name || !authorName) {
+    message.textContent = "題名と作者名を入力してください。";
+    return;
+  }
+  submit.disabled = true;
+  message.textContent = "";
+  try {
+    if (!(await Community.currentUser())) updatePublishAccount(await Community.signIn());
+    message.textContent = "公開しています…";
+    const { grid, walls } = buildLevelObject();
+    const id = await Community.publish({ name, hint, authorName, grid, walls });
+    document.getElementById("meta-name").value = name;
+    document.getElementById("meta-hint").value = hint;
+    updateJsonOutput();
+    try {
+      localStorage.setItem(AUTHOR_KEY, authorName);
+    } catch (e) {
+      /* 次回また入力してもらうだけなので、続けてよい */
+    }
+    const path = `/puzzle/user/${id}`;
+    document.getElementById("publish-url").value = location.origin + path;
+    document.getElementById("publish-open").href = path;
+    document.getElementById("publish-copy").textContent = "URLをコピー";
+    showPublishStep("done");
+  } catch (e) {
+    console.error(e);
+    message.textContent = Community.errorText(e);
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+function initPublish() {
+  const dialog = document.getElementById("publish-dialog");
+  document.querySelectorAll(".js-publish").forEach((b) => b.addEventListener("click", openPublishDialog));
+  document.querySelectorAll(".js-publish-close").forEach((b) => b.addEventListener("click", () => dialog.close()));
+  document.getElementById("publish-try").addEventListener("click", () => {
+    dialog.close();
+    setPhoneSheetOpen(false);
+    if (!playState) enterPlayMode();
+  });
+  document.getElementById("publish-form").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    submitPublish();
+  });
+  document.getElementById("publish-signout").addEventListener("click", async () => {
+    try {
+      await Community.signOut();
+      updatePublishAccount(null);
+    } catch (e) {
+      console.error(e);
+      document.getElementById("publish-message").textContent = Community.errorText(e);
+    }
+  });
+  document.getElementById("publish-copy").addEventListener("click", async (ev) => {
+    const url = document.getElementById("publish-url");
+    try {
+      await navigator.clipboard.writeText(url.value);
+    } catch (e) {
+      url.select();
+      document.execCommand("copy");
+    }
+    ev.target.textContent = "コピーしました";
+  });
+}
+
 /* ---- 初期化 ---- */
 function init() {
+  document.body.classList.toggle("player-mode", PLAYER_MODE);
+  if (PLAYER_MODE) {
+    // プレイヤーには記入例を入れておかない（そのまま公開されてしまうため）
+    document.getElementById("meta-name").value = "";
+    document.getElementById("meta-hint").value = "";
+  }
   buildBottomToolbar();
   updateToolPreview();
   updateGridToolMode();
@@ -2608,6 +2856,7 @@ function init() {
 
   document.getElementById("btn-play").addEventListener("click", togglePlayMode);
   document.getElementById("btn-play-close").addEventListener("click", exitPlayMode);
+  document.getElementById("btn-play-clear-close").addEventListener("click", exitPlayMode);
   document.getElementById("btn-play-undo").addEventListener("click", undoPlayMove);
   document.getElementById("btn-play-reset").addEventListener("click", resetPlayMode);
   document.getElementById("btn-play-clear-replay").addEventListener("click", () => {
@@ -2646,7 +2895,9 @@ function init() {
     URL.revokeObjectURL(url);
   });
 
+  initPublish();
   renderGrid();
+  restoreDraft();
 }
 
 /* ========================================================

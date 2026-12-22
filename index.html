@@ -30,6 +30,23 @@
       <div id="category-list" class="category-list">
         <p class="loading">読み込み中…</p>
       </div>
+      <p class="create-row"><a class="btn btn-primary" href="/edit">＋ 問題を作る</a></p>
+    </section>
+
+    <!-- みんなの問題（プレイヤーが公開した問題の一覧） -->
+    <section id="screen-community" class="screen" hidden>
+      <button id="btn-community-back" class="btn btn-ghost btn-small" type="button">← 難易度選択</button>
+      <h2 class="category-title">みんなの問題</h2>
+      <p class="create-row"><a class="btn btn-primary" href="/edit">＋ 問題を作る</a></p>
+
+      <div id="my-puzzles" hidden>
+        <h3 class="section-heading">あなたが公開した問題</h3>
+        <div id="my-list" class="intro-list"></div>
+      </div>
+
+      <h3 class="section-heading">新しい順</h3>
+      <div id="community-list" class="intro-list"></div>
+      <button id="btn-community-more" class="btn community-more" type="button" hidden>もっと見る</button>
     </section>
 
     <!-- カテゴリ別ステージ選択画面（例題＋パズル） -->
@@ -48,6 +65,11 @@
     <!-- ゲーム画面 -->
     <section id="screen-game" class="screen" hidden>
       <p class="hint" id="level-hint"></p>
+      <div id="community-bar" class="community-bar" hidden>
+        <span id="community-author" class="community-author"></span>
+        <button id="btn-delete-puzzle" class="btn btn-ghost btn-compact" type="button" hidden>公開をやめる</button>
+        <button id="btn-report" class="btn btn-ghost btn-compact" type="button">通報</button>
+      </div>
       <div id="board-wrap">
         <div id="board" role="grid" aria-label="パズル盤面"></div>
       </div>
@@ -70,6 +92,18 @@
   <p class="footnote">クリックしてブロックを選び、光ったマスをクリックすると移動します。</p>
 </div>
 
+<dialog id="report-dialog" class="report-dialog">
+  <h2>この問題を通報</h2>
+  <p>不適切な内容があれば、理由を書いて送ってください。いたずらを防ぐため、Googleアカウントでのログインが必要です。</p>
+  <textarea id="report-reason" rows="3" maxlength="200" aria-label="通報の理由"></textarea>
+  <p id="report-message" class="report-message" role="status"></p>
+  <div class="clear-actions">
+    <button id="btn-report-cancel" class="btn btn-ghost" type="button">閉じる</button>
+    <button id="btn-report-send" class="btn btn-primary" type="button">送る</button>
+  </div>
+</dialog>
+
+<script src="/community.js"></script>
 <script src="/main.js"></script>
 
 <script type="module">
