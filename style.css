@@ -749,6 +749,62 @@ main { width: 100%; }
   flex-wrap: wrap;
 }
 
+/* ---------- みんなの問題 ---------- */
+a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+.btn-compact { padding: 5px 10px; font-size: 12px; }
+.create-row { margin: 16px 0 0; }
+.community-more { margin-top: 12px; }
+.puzzle-tag {
+  flex-shrink: 0;
+  border-radius: 6px;
+  padding: 3px 7px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+}
+.puzzle-tag.advanced { color: var(--letter-fill); background: rgba(180, 138, 240, 0.25); }
+.level-row .author {
+  flex-shrink: 0;
+  max-width: 38%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.community-bar { align-items: center; gap: 8px; margin-bottom: 12px; }
+.community-bar:not([hidden]) { display: flex; }
+.community-author {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+.report-dialog {
+  width: min(420px, calc(100vw - 32px));
+  border: 1px solid var(--accent-soft);
+  border-radius: 16px;
+  padding: 24px;
+  background: var(--ink-900);
+  color: var(--text-bright);
+}
+.report-dialog::backdrop { background: rgba(11, 20, 32, 0.82); }
+.report-dialog h2 { margin: 0 0 8px; font-size: 18px; }
+.report-dialog p { margin: 0 0 12px; font-size: 13px; line-height: 1.7; color: var(--text-dim); }
+.report-dialog textarea {
+  width: 100%;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--ink-950);
+  color: var(--text-bright);
+  font: inherit;
+  font-size: 16px; /* 16px未満だとiPhoneで入力時に画面が拡大される */
+}
+.report-dialog .report-message { margin: 8px 0 12px; min-height: 1.7em; color: var(--accent-strong); }
+
 /* ---------- レスポンシブ ---------- */
 @media (max-width: 560px) {
   .brand-text { font-size: 11px; }

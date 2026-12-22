@@ -1,0 +1,51 @@
+rules_version = '2';
+
+// 「みんなの問題」のルール。データの形は community.js の冒頭を参照。
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function text(value, min, max) {
+      return value is string && value.size() >= min && value.size() <= max;
+    }
+
+    match /puzzles/{puzzleId} {
+      allow get: if true;
+      allow list: if request.query.limit <= 100;
+      allow create: if signedIn() && validPuzzle(request.resource.data);
+      allow delete: if signedIn() && (resource.data.authorUid == request.auth.uid || isAdmin());
+
+      function validPuzzle(p) {
+        return p.keys().hasOnly(['name', 'hint', 'authorName', 'authorUid', 'category', 'level', 'createdAt'])
+          && text(p.name, 1, 40)
+          && text(p.hint, 0, 200)
+          && text(p.authorName, 1, 20)
+          && p.authorUid == request.auth.uid
+          && p.category in ['basic', 'advanced']
+          && text(p.level, 2, 30000)
+          && p.createdAt == request.time;
+      }
+    }
+
+    match /reports/{reportId} {
+      allow create: if signedIn()
+        && reportId == request.resource.data.puzzleId + '_' + request.auth.uid
+        && request.resource.data.keys().hasOnly(['puzzleId', 'reporterUid', 'reason', 'createdAt'])
+        && request.resource.data.reporterUid == request.auth.uid
+        && text(request.resource.data.reason, 0, 200)
+        && request.resource.data.createdAt == request.time
+        && exists(/databases/$(database)/documents/puzzles/$(request.resource.data.puzzleId));
+      allow read, delete: if isAdmin();
+    }
+
+    // 自分が管理者かどうかだけ確かめられる。追加はFirebaseコンソールから行う
+    match /admins/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+    }
+  }
+}
